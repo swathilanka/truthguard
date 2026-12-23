@@ -1,0 +1,6 @@
+{
+  "name": "TRUTHGUARD",
+  "description": "An AI-powered news verification and misinformation intelligence platform. Think. Verify. Be Sure.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
