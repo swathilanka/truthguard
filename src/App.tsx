@@ -2,6 +2,7 @@ import React from 'react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { Footer } from './components/Footer.tsx';
+import { MobileBottomNav } from './components/MobileBottomNav.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { VerifyPage } from './pages/VerifyPage.tsx';
 import { ResultsPage } from './pages/ResultsPage.tsx';
@@ -48,10 +49,11 @@ export default function App() {
     <AppProvider>
       <div className="flex min-h-screen flex-col bg-[#050912] text-[#D9DEE7]">
         <Navbar />
-        <main className="flex-1">
+        <main className="flex-1 pb-16 lg:pb-0">
           <RouteView />
         </main>
         <Footer />
+        <MobileBottomNav />
       </div>
     </AppProvider>
   );

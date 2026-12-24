@@ -10,6 +10,8 @@ import type {
   Verdict,
   VerificationReport,
 } from '../types/verification.ts';
+import { getLanguageOption } from '../lib/i18n.ts';
+import { normalizeAudioMime } from '../lib/media.ts';
 import { retrievePublicWebEvidence, type RetrievedEvidenceItem } from './evidence.ts';
 import { extractDomain, generateVerificationCode, isSafePublicHttpUrl } from './security.ts';
 
@@ -30,23 +32,10 @@ const groundingAi = new GoogleGenAI({
     headers: {
       'User-Agent': 'aistudio-build',
     },
-    timeout: 12000,
+    timeout: 5000,
   },
   maxRetries: 0,
 } as ConstructorParameters<typeof GoogleGenAI>[0]);
-
-const FAST_MODEL = 'gemini-3.5-flash-lite';
-
-let groundingCooldownUntil = 0;
-
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_resolve, reject) =>
-      setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms),
-    ),
-  ]);
-}
 
 // Dedicated v1beta client for audio transcription (gemini-3.5-transcribe)
 const audioAi = new GoogleGenAI({
@@ -59,19 +48,42 @@ const audioAi = new GoogleGenAI({
   },
 });
 
-interface GroundedCitation {
-  url: string;
-  title: string;
-  sourceName?: string;
-  publicationDate?: string | null;
-  snippet?: string;
+const FAST_MODEL = 'gemini-3.5-flash-lite';
+
+let groundingCooldownUntil = 0;
+let lastKeyFingerprint = '';
+
+function getKeyFingerprint(): string {
+  const k = process.env['GEMINI_API_KEY'] ?? '';
+  return `${k.length}:${k.slice(-4)}`;
 }
 
-const LANGUAGE_LABELS: Record<LanguageCode, string> = {
-  en: 'English',
-  te: 'Telugu (తెలుగు)',
-  hi: 'Hindi (हिन्दी)',
-};
+function shouldAttemptGrounding(): boolean {
+  const fp = getKeyFingerprint();
+  if (fp !== lastKeyFingerprint) {
+    lastKeyFingerprint = fp;
+    groundingCooldownUntil = 0;
+  }
+  return Date.now() >= groundingCooldownUntil;
+}
+
+function markGroundingUnavailable(minutes = 30) {
+  lastKeyFingerprint = getKeyFingerprint();
+  groundingCooldownUntil = Date.now() + minutes * 60_000;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_resolve, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms),
+    ),
+  ]);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function isQuotaError(error: unknown): boolean {
   const msg = String((error as { message?: string })?.message ?? error ?? '');
@@ -82,6 +94,47 @@ function isQuotaError(error: unknown): boolean {
     msg.includes('RESOURCE_EXHAUSTED') ||
     msg.toLowerCase().includes('quota')
   );
+}
+
+/**
+ * Bounded retry wrapper for transient per-minute quota spikes on standard Gemini calls.
+ * Max 2 retries with short jittered backoff.
+ */
+async function callWithQuotaRetry<T>(fn: () => Promise<T>, label: string): Promise<T> {
+  const delays = [1800, 3600];
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+      if (!isQuotaError(err) || attempt === delays.length) {
+        throw err;
+      }
+      const msg = String((err as { message?: string })?.message ?? '');
+      // If server reports a daily/hard 0-quota block, don't stall waiting for retries
+      if (msg.toLowerCase().includes('limit: 0') || msg.toLowerCase().includes('perday')) {
+        throw err;
+      }
+      const jitter = Math.floor(Math.random() * 400);
+      const waitMs = delays[attempt] + jitter;
+      console.warn(`${label} hit transient 429; retrying in ${waitMs}ms (attempt ${attempt + 1}/${delays.length}).`);
+      await sleep(waitMs);
+    }
+  }
+  throw lastError;
+}
+
+interface GroundedCitation {
+  url: string;
+  title: string;
+  sourceName?: string;
+  publicationDate?: string | null;
+  snippet?: string;
+}
+
+function getLanguagePromptLabel(code: LanguageCode): string {
+  return getLanguageOption(code).promptLabel;
 }
 
 function extractCitations(interaction: { steps?: unknown[] }): GroundedCitation[] {
@@ -141,22 +194,51 @@ function ensureApiKeyConfigured() {
 
 export async function transcribeAudioMedia(base64Data: string, mimeType: string): Promise<string> {
   ensureApiKeyConfigured();
-  const interaction = await audioAi.interactions.create({
-    model: 'gemini-3.5-transcribe',
-    input: [
-      {
-        type: 'audio',
-        data: base64Data,
-        mime_type: mimeType,
-      },
-      {
-        type: 'text',
-        text: 'Transcribe this audio accurately in its original spoken language (preserve Telugu, Hindi, or English verbatim). Do not summarize or alter numbers, names, dates, or locations.',
-      },
-    ],
-    store: false,
-  });
-  return (interaction.output_text ?? '').trim();
+  const canonicalMime = normalizeAudioMime(mimeType) ?? mimeType;
+  try {
+    const interaction = await callWithQuotaRetry(
+      () =>
+        audioAi.interactions.create({
+          model: 'gemini-3.5-transcribe',
+          input: [
+            {
+              type: 'audio',
+              data: base64Data,
+              mime_type: canonicalMime,
+            },
+            {
+              type: 'text',
+              text: 'Transcribe this audio accurately in its original spoken language (preserve Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Spanish, French, English, or any other spoken language verbatim). Do not summarize or alter numbers, names, dates, or locations. If there is no intelligible speech, return an empty string.',
+            },
+          ],
+          store: false,
+        }),
+      'Audio transcription',
+    );
+    return (interaction.output_text ?? '').trim();
+  } catch (err) {
+    console.warn('gemini-3.5-transcribe unavailable, falling back to flash-lite audio:', err instanceof Error ? err.message : err);
+    const fallback = await callWithQuotaRetry(
+      () =>
+        ai.interactions.create({
+          model: FAST_MODEL,
+          input: [
+            {
+              type: 'audio',
+              data: base64Data,
+              mime_type: canonicalMime,
+            },
+            {
+              type: 'text',
+              text: 'Transcribe the spoken words accurately in their original language. If there is no intelligible speech, return an empty string.',
+            },
+          ],
+          store: false,
+        }),
+      'Audio transcription fallback',
+    );
+    return (fallback.output_text ?? '').trim();
+  }
 }
 
 export interface VerifyContentInput {
@@ -353,39 +435,73 @@ function formatEvidenceList(items: RetrievedEvidenceItem[]): string {
     .join('\n\n');
 }
 
-async function generateSearchKeywordQuery(
+/**
+ * Single-pass media inspection: inspects image/video/audio ONCE so we never
+ * burn multimodal token quota across multiple downstream Gemini calls.
+ */
+async function inspectMediaOnce(
   input: VerifyContentInput,
-  effectiveContent: string,
-): Promise<string> {
-  if (effectiveContent.trim().length >= 8) {
-    return effectiveContent.trim().slice(0, 140);
-  }
+): Promise<{ observation: string; searchQuery: string }> {
   if (!input.mediaBase64 || !input.mediaMimeType) {
-    return '';
+    return { observation: '', searchQuery: '' };
   }
-  // Extract a short searchable claim/description from media when no caption was provided
-  try {
-    const mediaBlock =
-      input.inputType === 'image'
-        ? { type: 'image' as const, mime_type: input.mediaMimeType, data: input.mediaBase64 }
-        : input.inputType === 'video'
-          ? { type: 'video' as const, mime_type: input.mediaMimeType, data: input.mediaBase64 }
-          : { type: 'audio' as const, mime_type: input.mediaMimeType, data: input.mediaBase64 };
-    const extraction = await ai.interactions.create({
-      model: FAST_MODEL,
-      input: [
-        mediaBlock,
-        {
+
+  const mediaBlock =
+    input.inputType === 'image'
+      ? { type: 'image' as const, mime_type: input.mediaMimeType, data: input.mediaBase64 }
+      : input.inputType === 'video'
+        ? { type: 'video' as const, mime_type: input.mediaMimeType, data: input.mediaBase64 }
+        : {
+            type: 'audio' as const,
+            mime_type: normalizeAudioMime(input.mediaMimeType, input.mediaFileName) ?? input.mediaMimeType,
+            data: input.mediaBase64,
+          };
+
+  const schema = {
+    type: 'object',
+    properties: {
+      observation: {
+        type: 'string',
+        description:
+          'Objective description of visible text, headlines, logos, overlays, speakers, or spoken claims inside the media.',
+      },
+      searchQuery: {
+        type: 'string',
+        description:
+          'Concise 4 to 10 word English search query capturing the main verifiable claim or event.',
+      },
+    },
+    required: ['observation', 'searchQuery'],
+  };
+
+  const res = await callWithQuotaRetry(
+    () =>
+      ai.interactions.create({
+        model: FAST_MODEL,
+        input: [
+          mediaBlock,
+          {
+            type: 'text',
+            text: `Inspect this ${input.inputType} carefully.${
+              input.content.trim() ? ` User accompanying caption/context: "${input.content.trim()}"` : ''
+            }\nExtract all observable factual claims, visible text, headlines, dates, locations, organizations, or spoken statements. Do not claim cryptographic manipulation forensics.`,
+          },
+        ],
+        response_format: {
           type: 'text',
-          text: 'Return ONLY a concise search query (max 15 words) capturing the primary verifiable news claim, headline, person, event, or visible text in this media.',
+          mime_type: 'application/json',
+          schema,
         },
-      ],
-      store: false,
-    });
-    return (extraction.output_text ?? '').trim().slice(0, 140);
-  } catch {
-    return input.mediaFileName ?? '';
-  }
+        store: false,
+      }),
+    `Media inspection (${input.inputType})`,
+  );
+
+  const parsed = parseJsonResponse<{ observation: string; searchQuery: string }>(res.output_text);
+  return {
+    observation: (parsed.observation ?? '').trim(),
+    searchQuery: (parsed.searchQuery ?? '').trim().slice(0, 120),
+  };
 }
 
 export async function runVerificationPipeline(
@@ -396,28 +512,43 @@ export async function runVerificationPipeline(
   const pipelineNotes: string[] = [];
   let transcript: string | null = null;
   let effectiveContent = input.content.trim();
+  let mediaObservation = '';
+  let extractedSearchQuery = '';
   const safeUrl = input.url && isSafePublicHttpUrl(input.url) ? input.url.trim() : null;
 
-  // Stage 1: Format detection & optional audio transcription
+  // Stage 1: Single-pass format inspection / transcription (never sends binary media twice!)
   if (input.inputType === 'audio' && input.mediaBase64 && input.mediaMimeType) {
     if (input.transcribeAudio !== false) {
-      try {
-        transcript = await transcribeAudioMedia(input.mediaBase64, input.mediaMimeType);
-        pipelineNotes.push('Transcribed audio using Gemini speech transcription.');
-        if (transcript) {
-          effectiveContent = effectiveContent
-            ? `${effectiveContent}\n\n[Audio Transcript]\n${transcript}`
-            : transcript;
-        }
-      } catch (err) {
-        console.warn('Dedicated audio transcription fallback:', err instanceof Error ? err.message : err);
-        pipelineNotes.push('Analyzed uploaded audio directly via multimodal inspection.');
+      transcript = await transcribeAudioMedia(input.mediaBase64, input.mediaMimeType);
+      if (transcript) {
+        pipelineNotes.push('Transcribed audio speech for claim analysis.');
+        effectiveContent = effectiveContent
+          ? `${effectiveContent}\n\n[Audio Transcript]\n${transcript}`
+          : transcript;
+        mediaObservation = `Audio transcript: ${transcript}`;
+      } else if (!effectiveContent) {
+        throw new Error(
+          'NO_SPEECH_DETECTED: No intelligible speech could be transcribed from this audio file. Please upload a clearer recording or add a brief description of the claim to check.',
+        );
+      } else {
+        pipelineNotes.push('No spoken words detected in audio; analyzed accompanying caption.');
       }
+    } else {
+      const inspected = await inspectMediaOnce(input);
+      mediaObservation = inspected.observation;
+      extractedSearchQuery = inspected.searchQuery;
+      if (!mediaObservation && !effectiveContent) {
+        throw new Error(
+          'NO_SPEECH_DETECTED: No verifiable speech or factual claims were detected in this audio file.',
+        );
+      }
+      pipelineNotes.push('Inspected uploaded audio content directly.');
     }
-  } else if (input.inputType === 'image') {
-    pipelineNotes.push('Inspected uploaded image content and context alongside public evidence.');
-  } else if (input.inputType === 'video') {
-    pipelineNotes.push('Inspected uploaded video content and extracted observable factual claims.');
+  } else if ((input.inputType === 'image' || input.inputType === 'video') && input.mediaBase64 && input.mediaMimeType) {
+    const inspected = await inspectMediaOnce(input);
+    mediaObservation = inspected.observation;
+    extractedSearchQuery = inspected.searchQuery;
+    pipelineNotes.push(`Inspected uploaded ${input.inputType} content once for claim extraction.`);
   } else if (safeUrl) {
     pipelineNotes.push('Included submitted public URL context during evidence retrieval.');
   } else if (input.inputType === 'telugu') {
@@ -426,89 +557,71 @@ export async function runVerificationPipeline(
     pipelineNotes.push('Performed claim decomposition and evidence retrieval.');
   }
 
-  // Stage 2: Evidence Retrieval (Try Google Search grounding first; fall back cleanly to live Google News RSS + Wikipedia EN/TE/HI + submitted URL if grounding quota is exhausted)
+  const combinedContext = [effectiveContent, mediaObservation].filter(Boolean).join('\n\n');
+
+  // Stage 2: Evidence Retrieval
+  // Try fast Google Search grounding only when not in cooldown; otherwise retrieve immediately from Google News RSS + Wikipedia EN/TE/HI + submitted URL
   let groundedDossier = '';
   let realCitations: GroundedCitation[] = [];
 
-  const mediaBlock =
-    input.mediaBase64 && input.mediaMimeType
-      ? input.inputType === 'image'
-        ? { type: 'image' as const, mime_type: input.mediaMimeType, data: input.mediaBase64 }
-        : input.inputType === 'video'
-          ? { type: 'video' as const, mime_type: input.mediaMimeType, data: input.mediaBase64 }
-          : input.inputType === 'audio' && !transcript
-            ? { type: 'audio' as const, mime_type: input.mediaMimeType, data: input.mediaBase64 }
-            : null
-      : null;
+  if (shouldAttemptGrounding()) {
+    try {
+      const tools: Array<{ type: 'google_search' } | { type: 'url_context' }> = [
+        { type: 'google_search' },
+      ];
+      if (safeUrl) tools.push({ type: 'url_context' });
 
-  const groundingPrompt = `Today is ${new Date().toISOString().slice(0, 10)}.
-Research this submission using evidence-first verification:
-Input Type: ${input.inputType}
-${safeUrl ? `Submitted URL: ${safeUrl}` : ''}
-Content:
-"""
-${effectiveContent || '(Inspect the attached media and extract observable factual claims.)'}
-"""
-Extract discrete factual claims (separate opinions/predictions), preserve names/dates/numbers/locations, retrieve official/fact-check/credible news sources with publication dates when available, identify repeated/derived coverage, and clearly note insufficient evidence.`;
+      const groundingInteraction = await withTimeout(
+        groundingAi.interactions.create({
+          model: FAST_MODEL,
+          input: `Today is ${new Date().toISOString().slice(0, 10)}. Research this submission using live search and cite exact publication dates and source URLs:\n${safeUrl ? `URL: ${safeUrl}\n` : ''}${combinedContext.slice(0, 2000)}`,
+          tools,
+          system_instruction:
+            'You are TRUTHGUARD Research Analyst. Report only verified facts from retrieved search results. Never fabricate URLs, dates, or quotes.',
+          store: false,
+        }),
+        5000,
+        'Google Search grounding',
+      );
 
-  const groundingInput = mediaBlock
-    ? [mediaBlock, { type: 'text' as const, text: groundingPrompt }]
-    : groundingPrompt;
-
-  try {
-    if (Date.now() < groundingCooldownUntil) {
-      throw Object.assign(new Error('Google Search grounding cooldown active (429)'), { status: 429 });
+      groundedDossier = (groundingInteraction.output_text ?? '').trim();
+      realCitations = extractCitations(groundingInteraction);
+      pipelineNotes.push(
+        `Retrieved ${realCitations.length} live citation${realCitations.length === 1 ? '' : 's'} via Google Search grounding.`,
+      );
+    } catch (groundErr) {
+      const errMsg = groundErr instanceof Error ? groundErr.message : '';
+      if (isQuotaError(groundErr) || errMsg.includes('timed out')) {
+        markGroundingUnavailable(30);
+        console.info('Google Search grounding unavailable/throttled; switching to live Google News RSS + Wikipedia feeds.');
+      } else {
+        console.warn('Google Search grounding error, falling back to public feeds:', errMsg);
+      }
     }
-    const tools: Array<{ type: 'google_search' } | { type: 'url_context' }> = [
-      { type: 'google_search' },
-    ];
-    if (safeUrl) tools.push({ type: 'url_context' });
+  }
 
-    const groundingInteraction = await withTimeout(
-      groundingAi.interactions.create({
-        model: 'gemini-helium',
-        input: groundingInput,
-        tools,
-        generation_config: { thinking_level: 'low' },
-        system_instruction:
-          'You are TRUTHGUARD Research Analyst. Report only verified facts from retrieved web search results or direct media observation. Never fabricate URLs, dates, or quotes.',
-        store: false,
-      }),
-      6000,
-      'Google Search grounding',
-    );
-
-    groundedDossier = (groundingInteraction.output_text ?? '').trim();
-    realCitations = extractCitations(groundingInteraction);
-    pipelineNotes.push(
-      `Retrieved ${realCitations.length} live citation${realCitations.length === 1 ? '' : 's'} via Google Search grounding.`,
-    );
-  } catch (groundErr) {
-    const errMsg = groundErr instanceof Error ? groundErr.message : '';
-    if (isQuotaError(groundErr) || errMsg.includes('timed out')) {
-      groundingCooldownUntil = Date.now() + 10 * 60_000;
-      console.info('Google Search grounding unavailable/throttled; using live Google News RSS + Wikipedia retrieval.');
-    } else {
-      console.warn('Google Search grounding unavailable, switching to public web feeds:', groundErr);
-    }
-
-    let searchQuery = await generateSearchKeywordQuery(input, effectiveContent);
+  if (!groundedDossier) {
+    let searchQuery = extractedSearchQuery || effectiveContent.trim().slice(0, 140);
     let publicEvidence = await retrievePublicWebEvidence(
       searchQuery,
       input.explanationLanguage,
       safeUrl,
     );
 
-    if (publicEvidence.length === 0 && effectiveContent.trim().length > 0) {
+    if (publicEvidence.length === 0 && (effectiveContent.trim() || mediaObservation)) {
       try {
-        const kwInteraction = await ai.interactions.create({
-          model: FAST_MODEL,
-          input: `Convert this news claim (which may be in Telugu, Hindi, or transliterated Tanglish) into 4 to 7 concise English news search keywords only (no punctuation, no explanation):\n"""${effectiveContent.slice(0, 400)}"""`,
-          store: false,
-        });
-        const refinedQuery = (kwInteraction.output_text ?? '').trim().slice(0, 120);
-        if (refinedQuery && refinedQuery.toLowerCase() !== searchQuery.toLowerCase()) {
-          searchQuery = refinedQuery;
+        const kwInteraction = await callWithQuotaRetry(
+          () =>
+            ai.interactions.create({
+              model: FAST_MODEL,
+              input: `Convert this claim (may be in Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Spanish, French, or transliterated text) into 4 to 7 concise English news search keywords only (no punctuation, no explanation):\n"""${combinedContext.slice(0, 400)}"""`,
+              store: false,
+            }),
+          'Keyword refinement',
+        );
+        const refined = (kwInteraction.output_text ?? '').trim().slice(0, 120);
+        if (refined && refined.toLowerCase() !== searchQuery.toLowerCase()) {
+          searchQuery = refined;
           publicEvidence = await retrievePublicWebEvidence(
             searchQuery,
             input.explanationLanguage,
@@ -516,7 +629,7 @@ Extract discrete factual claims (separate opinions/predictions), preserve names/
           );
         }
       } catch {
-        // Keep empty result gracefully
+        // Proceed gracefully with zero external matches (report will mark Unverified)
       }
     }
 
@@ -528,7 +641,10 @@ Extract discrete factual claims (separate opinions/predictions), preserve names/
       snippet: item.snippet,
     }));
 
-    groundedDossier = `Live Google Search grounding tool quota was reached, so TRUTHGUARD retrieved ${publicEvidence.length} real public records directly from Google News, Wikipedia, and submitted URL context (no invented URLs):\n\n${formatEvidenceList(publicEvidence)}`;
+    groundedDossier =
+      publicEvidence.length > 0
+        ? `Retrieved ${publicEvidence.length} live public records directly from Google News, Wikipedia, and submitted URL context:\n\n${formatEvidenceList(publicEvidence)}`
+        : 'No public news or Wikipedia records matched the query. Mark claims lacking corroboration as UNVERIFIED unless universally established facts apply, and explicitly note the missing web coverage.';
 
     const newsCount = publicEvidence.filter((e) => e.origin === 'google_news').length;
     const wikiCount = publicEvidence.filter((e) => e.origin === 'wikipedia').length;
@@ -546,7 +662,7 @@ Extract discrete factual claims (separate opinions/predictions), preserve names/
     );
   }
 
-  // Stage 3: Structured Verdict Synthesis (single low-thinking JSON call constrained strictly to realCitations)
+  // Stage 3: Single structured JSON synthesis call (text-only! zero re-sent media bytes)
   const allowedUrlsText =
     realCitations.length > 0
       ? realCitations
@@ -557,7 +673,7 @@ Extract discrete factual claims (separate opinions/predictions), preserve names/
           .join('\n')
       : 'NO VERIFIED WEB URLS WERE RETURNED. Leave "sources" empty [] and use UNVERIFIED when independent corroboration is lacking.';
 
-  const targetLanguageLabel = LANGUAGE_LABELS[input.explanationLanguage];
+  const targetLanguageLabel = getLanguagePromptLabel(input.explanationLanguage);
 
   const synthesisPrompt = `Convert the research dossier into a strict TRUTHGUARD structured JSON verification report.
 
@@ -566,7 +682,7 @@ Output Explanation Language: ${targetLanguageLabel}
 
 Submission:
 - Input Type: ${input.inputType}
-- Content: ${effectiveContent || input.mediaFileName || 'Uploaded media submission'}
+- Content / Media Observation: ${combinedContext || input.mediaFileName || 'Uploaded media submission'}
 
 Retrieved Evidence Dossier:
 """
@@ -586,22 +702,22 @@ Verdict Rules:
 - Separate FACTUAL claims from OPINION, PREDICTION, or RHETORICAL statements.
 - Set isPrimarySource=false and fill derivedFromSourceName when coverage repeats another outlet rather than independently confirming it.`;
 
-  const synthesisInput = mediaBlock
-    ? [mediaBlock, { type: 'text' as const, text: synthesisPrompt }]
-    : synthesisPrompt;
-
-  const synthesisInteraction = await ai.interactions.create({
-    model: FAST_MODEL,
-    input: synthesisInput,
-    system_instruction:
-      'You are TRUTHGUARD Verdict Engine. Return strictly valid JSON matching the schema. Never invent URLs, dates, or percentages.',
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema: REPORT_SCHEMA,
-    },
-    store: false,
-  });
+  const synthesisInteraction = await callWithQuotaRetry(
+    () =>
+      ai.interactions.create({
+        model: FAST_MODEL,
+        input: synthesisPrompt,
+        system_instruction:
+          'You are TRUTHGUARD Verdict Engine. Return strictly valid JSON matching the schema. Never invent URLs, dates, or percentages.',
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: REPORT_SCHEMA,
+        },
+        store: false,
+      }),
+    'Verdict synthesis',
+  );
 
   const payload = parseJsonResponse<StructuredReportPayload>(synthesisInteraction.output_text);
 
@@ -668,7 +784,7 @@ Verdict Rules:
 
   if (normalizedClaims.length === 0) {
     normalizedClaims.push({
-      claimText: effectiveContent.slice(0, 280) || input.mediaFileName || 'Submitted item',
+      claimText: combinedContext.slice(0, 280) || input.mediaFileName || 'Submitted item',
       statementType: 'FACTUAL',
       verdict: payload.overallVerdict || 'UNVERIFIED',
       explanation: payload.verdictSummary || 'No separate sub-claims could be extracted.',
@@ -682,7 +798,8 @@ Verdict Rules:
   return {
     verificationCode: generateVerificationCode(),
     inputType: input.inputType,
-    submittedContent: effectiveContent || input.mediaFileName || 'Media verification request',
+    submittedContent:
+      effectiveContent || mediaObservation.slice(0, 400) || input.mediaFileName || 'Media verification request',
     submittedUrl: safeUrl,
     mediaFileName: input.mediaFileName ?? null,
     mediaMimeType: input.mediaMimeType ?? null,
@@ -712,7 +829,7 @@ export async function translateReportExplanations(
   targetLanguage: LanguageCode,
 ): Promise<VerificationReport> {
   ensureApiKeyConfigured();
-  const targetLabel = LANGUAGE_LABELS[targetLanguage];
+  const targetLabel = getLanguagePromptLabel(targetLanguage);
 
   const schema = {
     type: 'object',
@@ -755,34 +872,38 @@ export async function translateReportExplanations(
     ],
   };
 
-  const interaction = await ai.interactions.create({
-    model: FAST_MODEL,
-    system_instruction:
-      'You are TRUTHGUARD Multilingual Translator. Translate ONLY explanatory prose into the target language. NEVER alter verdicts, facts, names, dates, numbers, locations, organizations, or URLs.',
-    input: JSON.stringify({
-      targetLanguage: targetLabel,
-      verdictSummary: report.verdictSummary,
-      whatConfirmed: report.whatConfirmed,
-      whatDisputed: report.whatDisputed,
-      whatUnknown: report.whatUnknown,
-      verdictRationale: report.verdictRationale,
-      additionalEvidenceNeeded: report.additionalEvidenceNeeded,
-      humanReviewReason: report.humanReviewReason ?? '',
-      claimExplanations: report.claims.map((c) => ({
-        explanation: c.explanation,
-        supportingEvidence: c.supportingEvidence,
-        contradictingEvidence: c.contradictingEvidence,
-        sourceReliabilitySummary: c.sourceReliabilitySummary,
-      })),
-      sourceSummaries: report.sources.map((s) => s.evidenceSummary),
-    }),
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema,
-    },
-    store: false,
-  });
+  const interaction = await callWithQuotaRetry(
+    () =>
+      ai.interactions.create({
+        model: FAST_MODEL,
+        system_instruction:
+          'You are TRUTHGUARD Multilingual Translator. Translate ONLY explanatory prose into the target language. NEVER alter verdicts, facts, names, dates, numbers, locations, organizations, or URLs.',
+        input: JSON.stringify({
+          targetLanguage: targetLabel,
+          verdictSummary: report.verdictSummary,
+          whatConfirmed: report.whatConfirmed,
+          whatDisputed: report.whatDisputed,
+          whatUnknown: report.whatUnknown,
+          verdictRationale: report.verdictRationale,
+          additionalEvidenceNeeded: report.additionalEvidenceNeeded,
+          humanReviewReason: report.humanReviewReason ?? '',
+          claimExplanations: report.claims.map((c) => ({
+            explanation: c.explanation,
+            supportingEvidence: c.supportingEvidence,
+            contradictingEvidence: c.contradictingEvidence,
+            sourceReliabilitySummary: c.sourceReliabilitySummary,
+          })),
+          sourceSummaries: report.sources.map((s) => s.evidenceSummary),
+        }),
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema,
+        },
+        store: false,
+      }),
+    'Report translation',
+  );
 
   const translated = parseJsonResponse<{
     verdictSummary: string;
@@ -838,36 +959,33 @@ export async function runNewsDnaAnalysis(
   let findingsText = '';
   let citations: GroundedCitation[] = [];
 
-  try {
-    if (Date.now() < groundingCooldownUntil) {
-      throw Object.assign(new Error('Google Search grounding cooldown active (429)'), { status: 429 });
+  if (shouldAttemptGrounding()) {
+    try {
+      const research = await withTimeout(
+        groundingAi.interactions.create({
+          model: FAST_MODEL,
+          tools: [{ type: 'google_search' }],
+          system_instruction:
+            'You are TRUTHGUARD News DNA Historian. Trace ONLY real, observable published versions and updates of a news claim. Never invent missing historical versions, dates, headlines, or URLs.',
+          input: `Search for real published reporting, updates, corrections, headlines, and fact-checks related to:\n"""\n${claimQuery}\n"""\nInclude exact publication dates whenever stated and note historical gaps clearly.`,
+          store: false,
+        }),
+        5000,
+        'Google Search grounding',
+      );
+      findingsText = (research.output_text ?? '').trim();
+      citations = extractCitations(research);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : '';
+      if (isQuotaError(err) || errMsg.includes('timed out')) {
+        markGroundingUnavailable(30);
+      } else {
+        console.warn('News DNA grounding error, using public feeds:', errMsg);
+      }
     }
-    const research = await withTimeout(
-      groundingAi.interactions.create({
-        model: 'gemini-helium',
-        tools: [{ type: 'google_search' }],
-        generation_config: { thinking_level: 'low' },
-        system_instruction:
-          'You are TRUTHGUARD News DNA Historian. Trace ONLY real, observable published versions and updates of a news claim. Never invent missing historical versions, dates, headlines, or URLs.',
-        input: `Search for real published reporting, updates, corrections, headlines, and fact-checks related to:
-"""
-${claimQuery}
-"""
-Include exact publication dates whenever stated and note historical gaps clearly.`,
-        store: false,
-      }),
-      6000,
-      'Google Search grounding',
-    );
-    findingsText = (research.output_text ?? '').trim();
-    citations = extractCitations(research);
-  } catch (err) {
-    const errMsg = err instanceof Error ? err.message : '';
-    if (isQuotaError(err) || errMsg.includes('timed out')) {
-      groundingCooldownUntil = Date.now() + 10 * 60_000;
-    } else {
-      console.warn('News DNA Google Search grounding unavailable, using public web feeds:', err);
-    }
+  }
+
+  if (!findingsText) {
     const publicEvidence = await retrievePublicWebEvidence(claimQuery, explanationLanguage, null);
     publicEvidence.sort((a, b) => (a.publicationDate ?? '9999').localeCompare(b.publicationDate ?? '9999'));
     citations = publicEvidence.map((item) => ({
@@ -877,7 +995,7 @@ Include exact publication dates whenever stated and note historical gaps clearly
       publicationDate: item.publicationDate,
       snippet: item.snippet,
     }));
-    findingsText = `Observed public news & reference records sorted chronologically (Google Search grounding quota unavailable):\n\n${formatEvidenceList(publicEvidence)}`;
+    findingsText = `Observed public news & reference records sorted chronologically:\n\n${formatEvidenceList(publicEvidence)}`;
   }
 
   const allowedList =
@@ -950,11 +1068,13 @@ Include exact publication dates whenever stated and note historical gaps clearly
     ],
   };
 
-  const structured = await ai.interactions.create({
-    model: FAST_MODEL,
-    system_instruction:
-      'Return strictly valid JSON representing ONLY observed traceable historical records. Never fabricate missing versions or URLs.',
-    input: `Build a chronological News DNA timeline in ${LANGUAGE_LABELS[explanationLanguage]} strictly from the retrieved findings below.
+  const structured = await callWithQuotaRetry(
+    () =>
+      ai.interactions.create({
+        model: FAST_MODEL,
+        system_instruction:
+          'Return strictly valid JSON representing ONLY observed traceable historical records. Never fabricate missing versions or URLs.',
+        input: `Build a chronological News DNA timeline in ${getLanguagePromptLabel(explanationLanguage)} strictly from the retrieved findings below.
 
 Claim Query: ${claimQuery}
 
@@ -974,13 +1094,15 @@ For changeType:
 - CLARIFICATION: Official clarification or correction
 
 Leave publicationDate as "" if not explicitly observed. Never invent historical entries.`,
-    response_format: {
-      type: 'text',
-      mime_type: 'application/json',
-      schema,
-    },
-    store: false,
-  });
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema,
+        },
+        store: false,
+      }),
+    'News DNA timeline synthesis',
+  );
 
   const parsed = parseJsonResponse<{
     overallEvolutionSummary: string;

@@ -13,12 +13,12 @@ export const Footer: React.FC = () => {
             <button type="button" onClick={() => navigate('/')} className="cursor-pointer">
               <Logo heightClass="h-6" />
             </button>
-            <p className="mt-4 text-sm font-medium text-[#F2CB79]">Think. Verify. Be Sure.</p>
+            <p className="mt-4 text-sm font-medium text-[#F2CB79]">{copy.heroTagline}</p>
             <p className="mt-2 text-xs leading-relaxed text-[#929BAD]">{copy.footerNote}</p>
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold tracking-wider text-[#D9DEE7]">Verification</h3>
+            <h3 className="text-xs font-semibold tracking-wider text-[#D9DEE7]">{copy.footerVerification}</h3>
             <ul className="mt-4 space-y-2.5 text-xs text-[#929BAD]">
               <li>
                 <button type="button" onClick={() => navigate('/verify')} className="hover:text-[#F2CB79] transition-colors cursor-pointer">
@@ -44,7 +44,7 @@ export const Footer: React.FC = () => {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold tracking-wider text-[#D9DEE7]">Intelligence</h3>
+            <h3 className="text-xs font-semibold tracking-wider text-[#D9DEE7]">{copy.footerIntelligence}</h3>
             <ul className="mt-4 space-y-2.5 text-xs text-[#929BAD]">
               <li>
                 <button type="button" onClick={() => navigate('/news-dna')} className="hover:text-[#F2CB79] transition-colors cursor-pointer">
@@ -70,7 +70,7 @@ export const Footer: React.FC = () => {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold tracking-wider text-[#D9DEE7]">Platform</h3>
+            <h3 className="text-xs font-semibold tracking-wider text-[#D9DEE7]">{copy.footerPlatform}</h3>
             <ul className="mt-4 space-y-2.5 text-xs text-[#929BAD]">
               <li>
                 <button type="button" onClick={() => navigate('/about')} className="hover:text-[#F2CB79] transition-colors cursor-pointer">
@@ -113,7 +113,7 @@ export const Footer: React.FC = () => {
             </button>
           </div>
           <p className="text-[11px] text-[#929BAD]/80">
-            Evidence-based assessments depend on publicly available verifiable sources.
+            {copy.footerDisclaimer}
           </p>
         </div>
       </div>

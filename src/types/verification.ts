@@ -1,7 +1,7 @@
 export type Verdict = 'VERIFIED_TRUE' | 'FALSE' | 'MISLEADING' | 'UNVERIFIED';
 export type EvidenceStrength = 'STRONG' | 'MODERATE' | 'LIMITED' | 'INSUFFICIENT';
 export type InputType = 'text' | 'url' | 'image' | 'video' | 'audio' | 'telugu';
-export type LanguageCode = 'en' | 'te' | 'hi';
+export type LanguageCode = 'en' | 'te' | 'hi' | 'ta' | 'kn' | 'ml' | 'bn' | 'mr' | 'es' | 'fr';
 export type StatementType = 'FACTUAL' | 'OPINION' | 'PREDICTION' | 'RHETORICAL';
 export type SourceType =
   | 'OFFICIAL_GOVERNMENT'

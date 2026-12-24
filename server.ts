@@ -26,9 +26,12 @@ import {
 import {
   ALLOWED_MEDIA_MIMES,
   createRateLimiter,
+  hasValidAudioMagicBytes,
   isSafePublicHttpUrl,
   MAX_MEDIA_BYTES,
 } from './src/server/security.ts';
+import { isLanguageCode } from './src/lib/i18n.ts';
+import { normalizeAudioMime } from './src/lib/media.ts';
 import type { InputType, LanguageCode, VerificationReport } from './src/types/verification.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -40,6 +43,23 @@ const PORT = 3000;
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '32mb' }));
 
+// Return clean JSON errors when uploads exceed body limit or are truncated mid-transfer
+app.use((err: { status?: number; type?: string }, _req: Request, res: Response, next: express.NextFunction) => {
+  if (err?.type === 'entity.too.large' || err?.status === 413) {
+    res.status(413).json({
+      error: 'Uploaded file exceeds the server payload limit. Please upload an audio clip under 20 MB.',
+    });
+    return;
+  }
+  if (err?.type === 'entity.parse.failed') {
+    res.status(400).json({
+      error: 'The upload payload was incomplete or interrupted. Please check your connection and retry.',
+    });
+    return;
+  }
+  next(err);
+});
+
 // Security headers suitable for iframe preview & HTTPS deployment
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -47,15 +67,14 @@ app.use((_req, res, next) => {
   next();
 });
 
-const verifyLimiter = createRateLimiter(12, 60_000);
-const dnaLimiter = createRateLimiter(10, 60_000);
+const verifyLimiter = createRateLimiter(30, 60_000);
+const dnaLimiter = createRateLimiter(24, 60_000);
 
 const VALID_INPUT_TYPES = new Set<InputType>(['text', 'url', 'image', 'video', 'audio', 'telugu']);
-const VALID_LANGS = new Set<LanguageCode>(['en', 'te', 'hi']);
 
 function parseLanguage(val: unknown): LanguageCode {
-  if (typeof val === 'string' && VALID_LANGS.has(val as LanguageCode)) {
-    return val as LanguageCode;
+  if (isLanguageCode(val)) {
+    return val;
   }
   return 'en';
 }
@@ -64,28 +83,56 @@ function validateMedia(
   inputType: InputType,
   mediaBase64: unknown,
   mediaMimeType: unknown,
+  mediaFileName?: string,
 ): { ok: true; base64?: string; mime?: string } | { ok: false; error: string } {
   if (!mediaBase64) return { ok: true };
-  if (typeof mediaBase64 !== 'string' || typeof mediaMimeType !== 'string') {
+  if (typeof mediaBase64 !== 'string') {
     return { ok: false, error: 'Invalid media upload payload.' };
   }
-  const normalizedMime = mediaMimeType.toLowerCase().split(';')[0].trim();
-  const allowed = ALLOWED_MEDIA_MIMES[inputType];
-  if (allowed && !allowed.includes(normalizedMime)) {
-    return {
-      ok: false,
-      error: `Unsupported ${inputType} format (${normalizedMime}). Supported formats: ${allowed.join(', ')}.`,
-    };
+  const cleanedBase64 = mediaBase64.replace(/^data:[^;]+;base64,/i, '').trim();
+  if (!cleanedBase64) {
+    return { ok: false, error: 'The uploaded file appears to be empty.' };
   }
-  const approxBytes = Math.ceil((mediaBase64.length * 3) / 4);
+
+  const approxBytes = Math.ceil((cleanedBase64.length * 3) / 4);
   const maxBytes = MAX_MEDIA_BYTES[inputType] ?? 10 * 1024 * 1024;
   if (approxBytes > maxBytes) {
     return {
       ok: false,
-      error: `File exceeds the ${Math.round(maxBytes / (1024 * 1024))}MB limit for ${inputType} uploads.`,
+      error: `File exceeds the ${Math.round(maxBytes / (1024 * 1024))} MB limit for ${inputType} uploads.`,
     };
   }
-  return { ok: true, base64: mediaBase64, mime: normalizedMime };
+
+  const rawMime = typeof mediaMimeType === 'string' ? mediaMimeType.toLowerCase().split(';')[0].trim() : '';
+
+  if (inputType === 'audio') {
+    const canonicalMime = normalizeAudioMime(rawMime, mediaFileName);
+    if (!canonicalMime) {
+      return {
+        ok: false,
+        error: `Unsupported audio format${rawMime ? ` (${rawMime})` : ''}. Supported formats: MP3, WAV, M4A, AAC, OGG, FLAC, WEBM.`,
+      };
+    }
+    if (!hasValidAudioMagicBytes(cleanedBase64, canonicalMime)) {
+      return {
+        ok: false,
+        error: `The uploaded file does not appear to be a valid ${canonicalMime.replace('audio/', '').toUpperCase()} audio file. Please export or choose a valid audio clip.`,
+      };
+    }
+    return { ok: true, base64: cleanedBase64, mime: canonicalMime };
+  }
+
+  if (!rawMime) {
+    return { ok: false, error: 'Invalid media upload payload: missing file type.' };
+  }
+  const allowed = ALLOWED_MEDIA_MIMES[inputType];
+  if (allowed && !allowed.includes(rawMime)) {
+    return {
+      ok: false,
+      error: `Unsupported ${inputType} format (${rawMime}). Supported formats: ${allowed.join(', ')}.`,
+    };
+  }
+  return { ok: true, base64: cleanedBase64, mime: rawMime };
 }
 
 function formatGeminiError(error: unknown): { status: number; message: string } {
@@ -96,10 +143,22 @@ function formatGeminiError(error: unknown): { status: number; message: string } 
       message: 'Please verify your Gemini API key configuration in Settings > Secrets.',
     };
   }
-  if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+  if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.toLowerCase().includes('quota')) {
     return {
       status: 429,
-      message: 'AI service quota temporarily reached. Please wait a moment and retry.',
+      message: 'The Gemini API rate limit was reached for this minute. Please wait 15–30 seconds and retry, or select a billing-enabled key in Settings > Secrets.',
+    };
+  }
+  if (msg.startsWith('NO_SPEECH_DETECTED:')) {
+    return {
+      status: 422,
+      message: msg.replace('NO_SPEECH_DETECTED:', '').trim(),
+    };
+  }
+  if (msg.toLowerCase().includes('too large') || msg.toLowerCase().includes('token count') || msg.toLowerCase().includes('payload')) {
+    return {
+      status: 413,
+      message: 'This media file is too large for inline analysis. Try a shorter clip or add a short headline describing it.',
     };
   }
   return { status: 500, message: msg };
@@ -129,7 +188,12 @@ app.post('/api/verify', verifyLimiter, optionalAuth, async (req: AuthRequest, re
       return;
     }
 
-    const mediaCheck = validateMedia(inputType, req.body?.mediaBase64, req.body?.mediaMimeType);
+    const mediaCheck = validateMedia(
+      inputType,
+      req.body?.mediaBase64,
+      req.body?.mediaMimeType,
+      mediaFileName,
+    );
     if (!mediaCheck.ok) {
       res.status(400).json({ error: mediaCheck.error });
       return;
@@ -186,13 +250,29 @@ app.post('/api/verify', verifyLimiter, optionalAuth, async (req: AuthRequest, re
 // Dedicated audio transcription preview route
 app.post('/api/transcribe', verifyLimiter, async (req: Request, res: Response) => {
   try {
-    const mediaCheck = validateMedia('audio', req.body?.mediaBase64, req.body?.mediaMimeType);
+    const mediaFileName =
+      typeof req.body?.mediaFileName === 'string' ? req.body.mediaFileName.slice(0, 180) : undefined;
+    const mediaCheck = validateMedia(
+      'audio',
+      req.body?.mediaBase64,
+      req.body?.mediaMimeType,
+      mediaFileName,
+    );
     if (!mediaCheck.ok || !mediaCheck.base64 || !mediaCheck.mime) {
-      res.status(400).json({ error: mediaCheck.ok ? 'Please attach an audio file.' : mediaCheck.error });
+      res.status(400).json({ error: mediaCheck.ok ? 'Please attach a valid audio file.' : mediaCheck.error });
       return;
     }
     const transcript = await transcribeAudioMedia(mediaCheck.base64, mediaCheck.mime);
-    res.json({ transcript });
+    if (!transcript) {
+      res.json({
+        transcript: '',
+        emptySpeech: true,
+        warning:
+          'No clear spoken speech was detected in this audio clip. You can type a brief claim description below or try a clearer recording.',
+      });
+      return;
+    }
+    res.json({ transcript, emptySpeech: false });
   } catch (error) {
     console.error('Transcription error:', error);
     const formatted = formatGeminiError(error);

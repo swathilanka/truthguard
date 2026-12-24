@@ -1,3 +1,4 @@
+import { detectScriptLanguages, getLanguageOption } from '../lib/i18n.ts';
 import type { LanguageCode } from '../types/verification.ts';
 import { extractDomain, isSafePublicHttpUrl } from './security.ts';
 
@@ -50,12 +51,7 @@ export async function fetchGoogleNewsRss(
   const q = buildSearchQuery(rawQuery);
   if (!q) return [];
 
-  const locale =
-    lang === 'te'
-      ? { hl: 'te', gl: 'IN', ceid: 'IN:te' }
-      : lang === 'hi'
-        ? { hl: 'hi', gl: 'IN', ceid: 'IN:hi' }
-        : { hl: 'en-IN', gl: 'IN', ceid: 'IN:en' };
+  const locale = getLanguageOption(lang).googleNews;
 
   const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=${locale.hl}&gl=${locale.gl}&ceid=${locale.ceid}`;
 
@@ -109,7 +105,7 @@ export async function fetchGoogleNewsRss(
 
 export async function fetchWikipediaSources(
   rawQuery: string,
-  lang: 'en' | 'te' | 'hi' = 'en',
+  lang: string = 'en',
   limit = 4,
 ): Promise<RetrievedEvidenceItem[]> {
   const q = buildSearchQuery(rawQuery);
@@ -201,13 +197,16 @@ export async function retrievePublicWebEvidence(
     fetchWikipediaSources(rawQuery, 'en', 3),
   ];
 
-  // Also search regional feeds when Telugu or Hindi is involved
-  if (lang === 'te' || /[\u0C00-\u0C7F]/.test(rawQuery)) {
-    tasks.push(fetchGoogleNewsRss(rawQuery, 'te', 5));
-    tasks.push(fetchWikipediaSources(rawQuery, 'te', 2));
-  } else if (lang === 'hi' || /[\u0900-\u097F]/.test(rawQuery)) {
-    tasks.push(fetchGoogleNewsRss(rawQuery, 'hi', 5));
-    tasks.push(fetchWikipediaSources(rawQuery, 'hi', 2));
+  // Always check English plus the selected language and any detected regional script
+  const extraLangs = new Set<LanguageCode>(detectScriptLanguages(rawQuery));
+  if (lang !== 'en') {
+    extraLangs.add(lang);
+  }
+  for (const regional of extraLangs) {
+    if (regional === 'en') continue;
+    const wikiLang = getLanguageOption(regional).wikiLang;
+    tasks.push(fetchGoogleNewsRss(rawQuery, regional, 5));
+    tasks.push(fetchWikipediaSources(rawQuery, wikiLang, 2));
   }
 
   const [batches, urlItem] = await Promise.all([

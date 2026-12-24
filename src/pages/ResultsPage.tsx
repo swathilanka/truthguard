@@ -210,24 +210,25 @@ export const ResultsPage: React.FC<ResultsPageProps> = ({ code }) => {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Explanation language switcher */}
-          <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-[#0A1220] p-1">
-            <Globe className="ml-1.5 h-3.5 w-3.5 text-[#D9A441]" />
-            {LANGUAGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.code}
-                type="button"
-                disabled={translating}
-                onClick={() => handleLanguageSwitch(opt.code)}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  report.explanationLanguage === opt.code
-                    ? 'bg-[#D9A441] text-[#050912]'
-                    : 'text-[#929BAD] hover:text-[#D9DEE7]'
-                }`}
-              >
-                {opt.native}
-              </button>
-            ))}
-            {translating && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin text-[#D9A441]" />}
+          <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-[#0A1220] px-2.5 py-1.5">
+            {translating ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D9A441]" />
+            ) : (
+              <Globe className="h-3.5 w-3.5 text-[#D9A441]" />
+            )}
+            <select
+              value={report.explanationLanguage}
+              disabled={translating}
+              onChange={(e) => handleLanguageSwitch(e.target.value as LanguageCode)}
+              aria-label={copy.translateResult}
+              className="bg-transparent text-xs font-medium text-[#D9DEE7] focus:outline-none disabled:opacity-60 cursor-pointer"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code} className="bg-[#0A1220] text-[#D9DEE7]">
+                  {opt.native} ({opt.label})
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>

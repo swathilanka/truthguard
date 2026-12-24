@@ -1,122 +1,362 @@
-import type { LanguageCode } from '../types/verification.ts';
+import type { LanguageCode, Verdict } from '../types/verification.ts';
 
-export const LANGUAGE_OPTIONS: Array<{ code: LanguageCode; label: string; native: string }> = [
-  { code: 'en', label: 'English', native: 'English' },
-  { code: 'te', label: 'Telugu', native: 'తెలుగు' },
-  { code: 'hi', label: 'Hindi', native: 'हिन्दी' },
+export interface LanguageOption {
+  code: LanguageCode;
+  label: string;
+  native: string;
+  short: string;
+  googleNews: { hl: string; gl: string; ceid: string };
+  wikiLang: string;
+  promptLabel: string;
+}
+
+export const LANGUAGE_OPTIONS: LanguageOption[] = [
+  { code: 'en', label: 'English', native: 'English', short: 'EN', googleNews: { hl: 'en-IN', gl: 'IN', ceid: 'IN:en' }, wikiLang: 'en', promptLabel: 'English' },
+  { code: 'te', label: 'Telugu', native: 'తెలుగు', short: 'TE', googleNews: { hl: 'te', gl: 'IN', ceid: 'IN:te' }, wikiLang: 'te', promptLabel: 'Telugu (తెలుగు)' },
+  { code: 'hi', label: 'Hindi', native: 'हिन्दी', short: 'HI', googleNews: { hl: 'hi', gl: 'IN', ceid: 'IN:hi' }, wikiLang: 'hi', promptLabel: 'Hindi (हिन्दी)' },
+  { code: 'ta', label: 'Tamil', native: 'தமிழ்', short: 'TA', googleNews: { hl: 'ta', gl: 'IN', ceid: 'IN:ta' }, wikiLang: 'ta', promptLabel: 'Tamil (தமிழ்)' },
+  { code: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ', short: 'KN', googleNews: { hl: 'kn', gl: 'IN', ceid: 'IN:kn' }, wikiLang: 'kn', promptLabel: 'Kannada (ಕನ್ನಡ)' },
+  { code: 'ml', label: 'Malayalam', native: 'മലയാളം', short: 'ML', googleNews: { hl: 'ml', gl: 'IN', ceid: 'IN:ml' }, wikiLang: 'ml', promptLabel: 'Malayalam (മലയാളം)' },
+  { code: 'bn', label: 'Bengali', native: 'বাংলা', short: 'BN', googleNews: { hl: 'bn', gl: 'IN', ceid: 'IN:bn' }, wikiLang: 'bn', promptLabel: 'Bengali (বাংলা)' },
+  { code: 'mr', label: 'Marathi', native: 'मराठी', short: 'MR', googleNews: { hl: 'mr', gl: 'IN', ceid: 'IN:mr' }, wikiLang: 'mr', promptLabel: 'Marathi (मराठी)' },
+  { code: 'es', label: 'Spanish', native: 'Español', short: 'ES', googleNews: { hl: 'es', gl: 'ES', ceid: 'ES:es' }, wikiLang: 'es', promptLabel: 'Spanish (Español)' },
+  { code: 'fr', label: 'French', native: 'Français', short: 'FR', googleNews: { hl: 'fr', gl: 'FR', ceid: 'FR:fr' }, wikiLang: 'fr', promptLabel: 'French (Français)' },
 ];
 
-export const UI_COPY: Record<
-  LanguageCode,
-  {
-    navHome: string;
-    navAbout: string;
-    navFeatures: string;
-    navHowItWorks: string;
-    navResources: string;
-    navLogin: string;
-    navGetStarted: string;
-    navDashboard: string;
-    heroTagline: string;
-    heroDesc: string;
-    heroPrimaryCta: string;
-    heroSecondaryCta: string;
-    verifyNow: string;
-    clear: string;
-    tabTextUrl: string;
-    tabImage: string;
-    tabVideo: string;
-    tabAudio: string;
-    tabTelugu: string;
-    textPlaceholder: string;
-    urlPlaceholder: string;
-    teluguPlaceholder: string;
-    verdicts: {
-      VERIFIED_TRUE: string;
-      FALSE: string;
-      MISLEADING: string;
-      UNVERIFIED: string;
-    };
-    strengths: {
-      STRONG: string;
-      MODERATE: string;
-      LIMITED: string;
-      INSUFFICIENT: string;
-    };
-    trustHeadline: string;
-    trustSub: string;
-    footerNote: string;
-  }
-> = {
-  en: {
-    navHome: 'Home',
-    navAbout: 'About',
-    navFeatures: 'Features',
-    navHowItWorks: 'How It Works',
-    navResources: 'Resources',
-    navLogin: 'Login',
-    navGetStarted: 'Get Started',
-    navDashboard: 'Dashboard',
-    heroTagline: 'Think. Verify. Be Sure.',
-    heroDesc:
-      'An intelligent platform designed to investigate misinformation, verify news and uncover reliable evidence across text, images, videos and audio.',
-    heroPrimaryCta: 'Verify Something',
-    heroSecondaryCta: 'Explore Platform',
-    verifyNow: 'Verify Now',
-    clear: 'Clear',
-    tabTextUrl: 'Text / URL',
-    tabImage: 'Image',
-    tabVideo: 'Video',
-    tabAudio: 'Audio',
-    tabTelugu: 'Telugu',
-    textPlaceholder: 'Paste a news article, forwarded message, or factual claim to investigate…',
-    urlPlaceholder: 'Optional: paste an article URL (https://...)',
-    teluguPlaceholder: 'తెలుగులో వార్త, సందేశం లేదా క్లెయిమ్ ఇక్కడ పేస్ట్ చేయండి (Telugu or Telugu-English mixed)…',
-    verdicts: {
-      VERIFIED_TRUE: 'Verified True',
-      FALSE: 'False',
-      MISLEADING: 'Misleading',
-      UNVERIFIED: 'Unverified',
-    },
-    strengths: {
-      STRONG: 'Strong Evidence',
-      MODERATE: 'Moderate Evidence',
-      LIMITED: 'Limited Evidence',
-      INSUFFICIENT: 'Insufficient Evidence',
-    },
-    trustHeadline: "Don't Just Believe. Verify.",
-    trustSub:
-      'TRUTHGUARD never relies on unsupported AI guesses. Every finding is grounded in retrieved evidence, traceable publication records, and transparent uncertainty.',
-    footerNote: 'Independent, evidence-first news verification and misinformation intelligence.',
+export const SUPPORTED_LANGUAGE_CODES: LanguageCode[] = LANGUAGE_OPTIONS.map((l) => l.code);
+
+const LANGUAGE_CODE_SET = new Set<string>(SUPPORTED_LANGUAGE_CODES);
+
+export function isLanguageCode(val: unknown): val is LanguageCode {
+  return typeof val === 'string' && LANGUAGE_CODE_SET.has(val);
+}
+
+export function getLanguageOption(code: LanguageCode): LanguageOption {
+  return LANGUAGE_OPTIONS.find((l) => l.code === code) ?? LANGUAGE_OPTIONS[0];
+}
+
+export function detectScriptLanguages(text: string): LanguageCode[] {
+  const detected: LanguageCode[] = [];
+  if (/[\u0C00-\u0C7F]/.test(text)) detected.push('te');
+  if (/[\u0900-\u097F]/.test(text)) detected.push('hi');
+  if (/[\u0B80-\u0BFF]/.test(text)) detected.push('ta');
+  if (/[\u0C80-\u0CFF]/.test(text)) detected.push('kn');
+  if (/[\u0D00-\u0D7F]/.test(text)) detected.push('ml');
+  if (/[\u0980-\u09FF]/.test(text)) detected.push('bn');
+  return detected;
+}
+
+export interface UiCopy {
+  navHome: string;
+  navAbout: string;
+  navFeatures: string;
+  navHowItWorks: string;
+  navResources: string;
+  navNewsDna: string;
+  navEvidenceMap: string;
+  navHistory: string;
+  navLogin: string;
+  navSignUp: string;
+  navGetStarted: string;
+  navDashboard: string;
+  navProfile: string;
+  navSettings: string;
+  navSignOut: string;
+  navLanguage: string;
+  navImageCheck: string;
+  navAudioCheck: string;
+  navTeluguCheck: string;
+  heroTagline: string;
+  heroDesc: string;
+  heroPrimaryCta: string;
+  heroSecondaryCta: string;
+  homeHeadingPrefix: string;
+  homeHeadingAccent: string;
+  homeSubtitle: string;
+  verifyNewsTitle: string;
+  noLoginRequired: string;
+  urlLabel: string;
+  textLabel: string;
+  textPlaceholder: string;
+  urlPlaceholder: string;
+  teluguPlaceholder: string;
+  verifyNewsBtn: string;
+  verifyingNewsBtn: string;
+  verifyNow: string;
+  clear: string;
+  clearFields: string;
+  trySample: string;
+  videoTitle: string;
+  videoDesc: string;
+  uploadVideo: string;
+  tapToChoose: string;
+  videoNotePlaceholder: string;
+  chooseVideo: string;
+  analyzeVideo: string;
+  analyzingVideo: string;
+  removeVideo: string;
+  loadingVideo: string;
+  loadingNews: string;
+  loadingHint: string;
+  recentVerifications: string;
+  viewAll: string;
+  moreTools: string;
+  howVerificationWorks: string;
+  toolImageDesc: string;
+  toolAudioDesc: string;
+  toolTeluguDesc: string;
+  toolDnaDesc: string;
+  toolNetworkDesc: string;
+  toolDashboardDesc: string;
+  toolHistoryDesc: string;
+  evidenceStrengthLabel: string;
+  evidenceBasisNote: string;
+  extractedTranscript: string;
+  whyResultGenerated: string;
+  confirmedPoints: string;
+  disputedPoints: string;
+  sourcesAndEvidence: string;
+  noMatchingSources: string;
+  openSource: string;
+  verifyAnotherArticle: string;
+  fullReportPdf: string;
+  translateResult: string;
+  translating: string;
+  tabTextUrl: string;
+  tabImage: string;
+  tabVideo: string;
+  tabAudio: string;
+  tabTelugu: string;
+  errEmptyInput: string;
+  errInvalidUrl: string;
+  errVideoFormat: string;
+  errVideoSize: string;
+  verdicts: Record<Verdict, string>;
+  friendlyVerdicts: Record<Verdict, string>;
+  strengths: {
+    STRONG: string;
+    MODERATE: string;
+    LIMITED: string;
+    INSUFFICIENT: string;
+  };
+  trustHeadline: string;
+  trustSub: string;
+  footerVerification: string;
+  footerIntelligence: string;
+  footerPlatform: string;
+  footerNote: string;
+  footerDisclaimer: string;
+}
+
+const EN_COPY: UiCopy = {
+  navHome: 'Home',
+  navAbout: 'About',
+  navFeatures: 'Features',
+  navHowItWorks: 'How It Works',
+  navResources: 'Resources',
+  navNewsDna: 'News DNA',
+  navEvidenceMap: 'Evidence Map',
+  navHistory: 'History',
+  navLogin: 'Login',
+  navSignUp: 'Sign Up',
+  navGetStarted: 'Get Started',
+  navDashboard: 'Dashboard',
+  navProfile: 'Profile',
+  navSettings: 'Settings',
+  navSignOut: 'Sign Out',
+  navLanguage: 'Language',
+  navImageCheck: 'Image Check',
+  navAudioCheck: 'Audio Check',
+  navTeluguCheck: 'Telugu Check',
+  heroTagline: 'Think. Verify. Be Sure.',
+  heroDesc: 'An intelligent platform designed to investigate misinformation, verify news and uncover reliable evidence across text, images, videos and audio.',
+  heroPrimaryCta: 'Verify Something',
+  heroSecondaryCta: 'Explore Platform',
+  homeHeadingPrefix: 'Think. Verify.',
+  homeHeadingAccent: 'Be Sure.',
+  homeSubtitle: 'Paste a news link, enter a headline, or upload a video to verify claims against real public sources.',
+  verifyNewsTitle: 'Verify News',
+  noLoginRequired: 'No login required',
+  urlLabel: 'News article URL',
+  textLabel: 'Or paste news text / claim',
+  textPlaceholder: 'Paste a headline, forwarded message, or factual statement to check…',
+  urlPlaceholder: 'https://example.com/news-article',
+  teluguPlaceholder: 'తెలుగులో వార్త, సందేశం లేదా క్లెయిమ్ ఇక్కడ పేస్ట్ చేయండి (Telugu or Telugu-English mixed)…',
+  verifyNewsBtn: 'Verify News',
+  verifyingNewsBtn: 'Verifying News…',
+  verifyNow: 'Verify Now',
+  clear: 'Clear',
+  clearFields: 'Clear fields',
+  trySample: 'Try sample',
+  videoTitle: 'Video Verification',
+  videoDesc: 'Upload a short news clip (MP4, WEBM, or MOV up to 20 MB) to inspect claims and verify them against public sources.',
+  uploadVideo: 'Upload Video',
+  tapToChoose: 'Tap to choose a clip',
+  videoNotePlaceholder: 'Optional caption or claim in this video…',
+  chooseVideo: 'Choose Video',
+  analyzeVideo: 'Analyze Video',
+  analyzingVideo: 'Analyzing Video…',
+  removeVideo: 'Remove video',
+  loadingVideo: 'Inspecting video content and checking supporting sources…',
+  loadingNews: 'Extracting factual claims and retrieving supporting sources…',
+  loadingHint: 'This usually takes a few seconds. Results will appear right here.',
+  recentVerifications: 'Recent Verifications',
+  viewAll: 'View all',
+  moreTools: 'More Verification Tools',
+  howVerificationWorks: 'How verification works',
+  toolImageDesc: 'Verify photos & screenshots',
+  toolAudioDesc: 'Transcribe & verify voice notes',
+  toolTeluguDesc: 'తెలుగు & mixed-language news',
+  toolDnaDesc: 'Compare versions over time',
+  toolNetworkDesc: 'Explore source relationships',
+  toolDashboardDesc: 'Saved reports & analytics',
+  toolHistoryDesc: 'View recent checks',
+  evidenceStrengthLabel: 'Evidence Strength',
+  evidenceBasisNote: 'Based on retrieved source quality, not a guess percentage.',
+  extractedTranscript: 'Extracted Transcript',
+  whyResultGenerated: 'Why this result was generated',
+  confirmedPoints: 'Confirmed points',
+  disputedPoints: 'Disputed points',
+  sourcesAndEvidence: 'Sources & Evidence',
+  noMatchingSources: 'No independent public source URLs matched this submission, so claims remain conservatively marked Unverified where corroboration is missing.',
+  openSource: 'Open',
+  verifyAnotherArticle: 'Verify Another News Article',
+  fullReportPdf: 'Full Report & PDF',
+  translateResult: 'Translate',
+  translating: 'Translating…',
+  tabTextUrl: 'Text / URL',
+  tabImage: 'Image',
+  tabVideo: 'Video',
+  tabAudio: 'Audio',
+  tabTelugu: 'Telugu',
+  errEmptyInput: 'Paste a news article URL or enter the news text you want to verify.',
+  errInvalidUrl: 'Please enter a valid article link starting with http:// or https://',
+  errVideoFormat: 'Unsupported format. Please upload an MP4, WEBM, or MOV video.',
+  errVideoSize: 'Video exceeds the 20 MB upload limit. Please select a shorter clip.',
+  verdicts: {
+    VERIFIED_TRUE: 'Verified True',
+    FALSE: 'False',
+    MISLEADING: 'Misleading',
+    UNVERIFIED: 'Unverified',
   },
+  friendlyVerdicts: {
+    VERIFIED_TRUE: 'Likely True · Verified True',
+    FALSE: 'Likely False · Contradicted',
+    MISLEADING: 'Misleading Context',
+    UNVERIFIED: 'Unverified',
+  },
+  strengths: {
+    STRONG: 'Strong Evidence',
+    MODERATE: 'Moderate Evidence',
+    LIMITED: 'Limited Evidence',
+    INSUFFICIENT: 'Insufficient Evidence',
+  },
+  trustHeadline: "Don't Just Believe. Verify.",
+  trustSub: 'TRUTHGUARD never relies on unsupported AI guesses. Every finding is grounded in retrieved evidence, traceable publication records, and transparent uncertainty.',
+  footerVerification: 'Verification',
+  footerIntelligence: 'Intelligence',
+  footerPlatform: 'Platform',
+  footerNote: 'Independent, evidence-first news verification and misinformation intelligence.',
+  footerDisclaimer: 'Evidence-based assessments depend on publicly available verifiable sources.',
+};
+
+export const UI_COPY: Record<LanguageCode, UiCopy> = {
+  en: EN_COPY,
   te: {
+    ...EN_COPY,
     navHome: 'హోమ్',
     navAbout: 'గురించి',
     navFeatures: 'ఫీచర్లు',
     navHowItWorks: 'ఎలా పనిచేస్తుంది',
     navResources: 'వనరులు',
+    navNewsDna: 'న్యూస్ DNA',
+    navEvidenceMap: 'ఆధారాల మ్యాప్',
+    navHistory: 'చరిత్ర',
     navLogin: 'లాగిన్',
+    navSignUp: 'సైన్ అప్',
     navGetStarted: 'ప్రారంభించండి',
     navDashboard: 'డాష్‌బోర్డ్',
+    navProfile: 'ప్రొఫైల్',
+    navSettings: 'సెట్టింగ్‌లు',
+    navSignOut: 'సైన్ అవుట్',
+    navLanguage: 'భాష',
+    navImageCheck: 'చిత్ర పరిశీలన',
+    navAudioCheck: 'ఆడియో పరిశీలన',
+    navTeluguCheck: 'తెలుగు పరిశీలన',
     heroTagline: 'ఆలోచించండి. నిర్ధారించండి. నిశ్చింతగా ఉండండి.',
-    heroDesc:
-      'టెక్స్ట్, చిత్రాలు, వీడియోలు మరియు ఆడియో ద్వారా తప్పుడు సమాచారాన్ని పరిశోధించి, విశ్వసనీయమైన ఆధారాలతో వార్తలను నిర్ధారించే వేదిక.',
+    heroDesc: 'టెక్స్ట్, చిత్రాలు, వీడియోలు మరియు ఆడియో ద్వారా తప్పుడు సమాచారాన్ని పరిశోధించి, విశ్వసనీయమైన ఆధారాలతో వార్తలను నిర్ధారించే వేదిక.',
     heroPrimaryCta: 'వార్తను నిర్ధారించండి',
     heroSecondaryCta: 'ప్లాట్‌ఫాం చూడండి',
+    homeHeadingPrefix: 'ఆలోచించండి. నిర్ధారించండి.',
+    homeHeadingAccent: 'నిశ్చింతగా ఉండండి.',
+    homeSubtitle: 'నిజమైన ప్రభుత్వ మరియు వార్తా వనరులతో క్లెయిమ్‌లను నిర్ధారించడానికి వార్త లింక్, శీర్షిక లేదా వీడియోను ఇక్కడ ఇవ్వండి.',
+    verifyNewsTitle: 'వార్తను నిర్ధారించండి',
+    noLoginRequired: 'లాగిన్ అవసరం లేదు',
+    urlLabel: 'వార్త ఆర్టికల్ URL',
+    textLabel: 'లేదా వార్త టెక్స్ట్ / క్లెయిమ్ పేస్ట్ చేయండి',
+    textPlaceholder: 'తనిఖీ చేయడానికి శీర్షిక, ఫార్వర్డ్ చేసిన సందేశం లేదా వార్తను పేస్ట్ చేయండి…',
+    teluguPlaceholder: 'తెలుగు లేదా తెలుగు-ఇంగ్లీష్ మిక్స్డ్ వార్త లేదా క్లెయిమ్ ఇక్కడ రాయండి…',
+    verifyNewsBtn: 'వార్తను నిర్ధారించండి',
+    verifyingNewsBtn: 'నిర్ధారిస్తోంది…',
     verifyNow: 'ఇప్పుడే నిర్ధారించండి',
     clear: 'క్లియర్',
+    clearFields: 'ఫీల్డ్‌లను క్లియర్ చేయండి',
+    trySample: 'ఉదాహరణ ప్రయత్నించండి',
+    videoTitle: 'వీడియో నిర్ధారణ',
+    videoDesc: 'వీడియోలోని వాదనలను పరిశీలించడానికి చిన్న క్లిప్ (MP4, WEBM లేదా MOV, గరిష్టం 20 MB) అప్‌లోడ్ చేయండి.',
+    uploadVideo: 'వీడియో అప్‌లోడ్ చేయండి',
+    tapToChoose: 'క్లిప్ ఎంచుకోవడానికి ట్యాప్ చేయండి',
+    videoNotePlaceholder: 'ఐచ్ఛికం: ఈ వీడియోపై శీర్షిక లేదా క్లెయిమ్…',
+    chooseVideo: 'వీడియో ఎంచుకోండి',
+    analyzeVideo: 'వీడియోను విశ్లేషించండి',
+    analyzingVideo: 'విశ్లేషిస్తోంది…',
+    removeVideo: 'వీడియో తీసివేయండి',
+    loadingVideo: 'వీడియో కంటెంట్‌ను పరిశీలిస్తూ ఆధారాలను వెతుకుతోంది…',
+    loadingNews: 'వాస్తవ క్లెయిమ్‌లను సేకరించి ఆధారాలను వెతుకుతోంది…',
+    loadingHint: 'దీనికి సాధారణంగా కొద్ది సెకన్లు పడుతుంది. ఫలితం ఇక్కడే కనిపిస్తుంది.',
+    recentVerifications: 'ఇటీవలి నిర్ధారణలు',
+    viewAll: 'అన్నీ చూడండి',
+    moreTools: 'మరిన్ని నిర్ధారణ సాధనాలు',
+    howVerificationWorks: 'నిర్ధారణ ఎలా పనిచేస్తుంది',
+    toolImageDesc: 'ఫోటోలు & స్క్రీన్‌షాట్‌లను నిర్ధారించండి',
+    toolAudioDesc: 'వాయిస్ నోట్‌లను ట్రాన్స్‌క్రైబ్ చేసి నిర్ధారించండి',
+    toolTeluguDesc: 'తెలుగు & మిక్స్డ్ వార్తలు',
+    toolDnaDesc: 'కాలక్రమంలో మార్పులను పోల్చండి',
+    toolNetworkDesc: 'వనరుల సంబంధాలను చూడండి',
+    toolDashboardDesc: 'సేవ్ చేసిన నివేదికలు & గణాంకాలు',
+    toolHistoryDesc: 'ఇటీవలి తనిఖీలను చూడండి',
+    evidenceStrengthLabel: 'ఆధారాల బలం',
+    evidenceBasisNote: 'సేకరించిన వనరుల నాణ్యత ఆధారంగా.',
+    extractedTranscript: 'సేకరించిన ట్రాన్స్‌క్రిప్ట్',
+    whyResultGenerated: 'ఈ ఫలితం ఎందుకు వచ్చింది',
+    confirmedPoints: 'నిర్ధారించిన అంశాలు',
+    disputedPoints: 'వివాదాస్పద అంశాలు',
+    sourcesAndEvidence: 'వనరులు & ఆధారాలు',
+    noMatchingSources: 'ఈ అంశానికి సరిపోయే స్వతంత్ర ఆధారాల లింక్‌లు దొరకలేదు, కాబట్టి ఇది నిర్ధారించబడలేదు అని గుర్తించబడింది.',
+    openSource: 'తెరవండి',
+    verifyAnotherArticle: 'మరో వార్తను నిర్ధారించండి',
+    fullReportPdf: 'పూర్తి నివేదిక & PDF',
+    translateResult: 'అనువదించండి',
+    translating: 'అనువదిస్తోంది…',
     tabTextUrl: 'టెక్స్ట్ / URL',
     tabImage: 'చిత్రం',
     tabVideo: 'వీడియో',
     tabAudio: 'ఆడియో',
     tabTelugu: 'తెలుగు',
-    textPlaceholder: 'వార్తా కథనం, ఫార్వర్డ్ చేసిన సందేశం లేదా వాస్తవ క్లెయిమ్ ఇక్కడ పేస్ట్ చేయండి…',
-    urlPlaceholder: 'ఐచ్ఛికం: ఆర్టికల్ URL పేస్ట్ చేయండి (https://...)',
-    teluguPlaceholder: 'తెలుగు లేదా తెలుగు-ఇంగ్లీష్ మిక్స్డ్ వార్త లేదా క్లెయిమ్ ఇక్కడ రాయండి…',
+    errEmptyInput: 'నిర్ధారించడానికి వార్త URL లేదా టెక్స్ట్‌ను నమోదు చేయండి.',
+    errInvalidUrl: 'దయచేసి http:// లేదా https:// తో మొదలయ్యే సరైన లింక్ ఇవ్వండి.',
+    errVideoFormat: 'మద్దతు లేని ఫార్మాట్. MP4, WEBM లేదా MOV వీడియో అప్‌లోడ్ చేయండి.',
+    errVideoSize: 'వీడియో 20 MB పరిమితిని మించింది. చిన్న క్లిప్ ఎంచుకోండి.',
     verdicts: {
       VERIFIED_TRUE: 'నిజమని నిర్ధారించబడింది',
       FALSE: 'అసత్యం',
       MISLEADING: 'తప్పుదారి పట్టించేది',
+      UNVERIFIED: 'నిర్ధారించబడలేదు',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'నిజమై ఉండవచ్చు · నిర్ధారించబడింది',
+      FALSE: 'అసత్యమై ఉండవచ్చు · ఖండించబడింది',
+      MISLEADING: 'తప్పుదారి పట్టించే సందర్భం',
       UNVERIFIED: 'నిర్ధారించబడలేదు',
     },
     strengths: {
@@ -126,38 +366,108 @@ export const UI_COPY: Record<
       INSUFFICIENT: 'తగినంత ఆధారాలు లేవు',
     },
     trustHeadline: 'నమ్మకండి. ముందుగా నిర్ధారించండి.',
-    trustSub:
-      'ప్రతి నిర్ధారణ వెనుక విశ్వసనీయ వనరులు, ప్రచురణ తేదీలు, స్పష్టమైన వివరణలు మరియు అనిశ్చితి సూచికలు ఉంటాయి.',
+    trustSub: 'ప్రతి నిర్ధారణ వెనుక విశ్వసనీయ వనరులు, ప్రచురణ తేదీలు, స్పష్టమైన వివరణలు మరియు అనిశ్చితి సూచికలు ఉంటాయి.',
+    footerVerification: 'నిర్ధారణ',
+    footerIntelligence: 'విశ్లేషణ',
+    footerPlatform: 'ప్లాట్‌ఫాం',
     footerNote: 'ఆధారాల ఆధారిత వార్తల నిర్ధారణ మరియు తప్పుడు సమాచార పరిశోధన వేదిక.',
+    footerDisclaimer: 'ఆధారాల ఆధారిత విశ్లేషణ అందుబాటులో ఉన్న పబ్లిక్ వనరులపై ఆధారపడుతుంది.',
   },
   hi: {
+    ...EN_COPY,
     navHome: 'होम',
     navAbout: 'परिचय',
     navFeatures: 'विशेषताएँ',
     navHowItWorks: 'कैसे काम करता है',
     navResources: 'संसाधन',
+    navNewsDna: 'न्यूज़ DNA',
+    navEvidenceMap: 'साक्ष्य मानचित्र',
+    navHistory: 'इतिहास',
     navLogin: 'लॉगिन',
+    navSignUp: 'साइन अप',
     navGetStarted: 'शुरू करें',
     navDashboard: 'डैशबोर्ड',
+    navProfile: 'प्रोफ़ाइल',
+    navSettings: 'सेटिंग्स',
+    navSignOut: 'साइन आउट',
+    navLanguage: 'भाषा',
+    navImageCheck: 'इमेज जाँच',
+    navAudioCheck: 'ऑडियो जाँच',
+    navTeluguCheck: 'तेलुगु जाँच',
     heroTagline: 'सोचिए। जाँचिए। निश्चिंत रहिए।',
-    heroDesc:
-      'टेक्स्ट, इमेज, वीडियो और ऑडियो में भ्रामक जानकारी की जाँच करने और विश्वसनीय प्रमाण खोजने का आधुनिक मंच।',
+    heroDesc: 'टेक्स्ट, इमेज, वीडियो और ऑडियो में भ्रामक जानकारी की जाँच करने और विश्वसनीय प्रमाण खोजने का आधुनिक मंच।',
     heroPrimaryCta: 'दावे की जाँच करें',
     heroSecondaryCta: 'प्लेटफ़ॉर्म देखें',
+    homeHeadingPrefix: 'सोचिए। जाँचिए।',
+    homeHeadingAccent: 'निश्चिंत रहिए।',
+    homeSubtitle: 'वास्तविक सार्वजनिक स्रोतों से दावों की जाँच करने के लिए समाचार लिंक, हेडलाइन या वीडियो अपलोड करें।',
+    verifyNewsTitle: 'समाचार सत्यापित करें',
+    noLoginRequired: 'लॉगिन आवश्यक नहीं',
+    urlLabel: 'समाचार लेख का URL',
+    textLabel: 'या समाचार टेक्स्ट / दावा पेस्ट करें',
+    textPlaceholder: 'जाँच के लिए हेडलाइन, फ़ॉरवर्ड किया गया संदेश या तथ्य पेस्ट करें…',
+    teluguPlaceholder: 'तेलुगु या तेलुगु-अंग्रेज़ी मिश्रित दावा यहाँ लिखें…',
+    verifyNewsBtn: 'समाचार जाँचें',
+    verifyingNewsBtn: 'जाँच हो रही है…',
     verifyNow: 'अभी जाँचें',
     clear: 'साफ़ करें',
+    clearFields: 'फ़ील्ड साफ़ करें',
+    trySample: 'उदाहरण आज़माएँ',
+    videoTitle: 'वीडियो सत्यापन',
+    videoDesc: 'दावों की जाँच करने के लिए छोटा वीडियो क्लिप (MP4, WEBM या MOV, अधिकतम 20 MB) अपलोड करें।',
+    uploadVideo: 'वीडियो अपलोड करें',
+    tapToChoose: 'क्लिप चुनने के लिए टैप करें',
+    videoNotePlaceholder: 'वैकल्पिक: इस वीडियो का कैप्शन या दावा…',
+    chooseVideo: 'वीडियो चुनें',
+    analyzeVideo: 'वीडियो का विश्लेषण करें',
+    analyzingVideo: 'विश्लेषण जारी है…',
+    removeVideo: 'वीडियो हटाएँ',
+    loadingVideo: 'वीडियो की जाँच और स्रोतों की तलाश जारी है…',
+    loadingNews: 'तथ्यात्मक दावे निकाले जा रहे हैं और स्रोत खोजे जा रहे हैं…',
+    loadingHint: 'इसमें आमतौर पर कुछ सेकंड लगते हैं। परिणाम यहीं दिखाई देंगे।',
+    recentVerifications: 'हाल की जाँचें',
+    viewAll: 'सभी देखें',
+    moreTools: 'अन्य सत्यापन उपकरण',
+    howVerificationWorks: 'सत्यापन कैसे काम करता है',
+    toolImageDesc: 'फ़ोटो और स्क्रीनशॉट जाँचें',
+    toolAudioDesc: 'वॉइस नोट ट्रांसक्राइब और जाँचें',
+    toolTeluguDesc: 'तेलुगु और मिश्रित समाचार',
+    toolDnaDesc: 'समय के साथ बदलावों की तुलना करें',
+    toolNetworkDesc: 'स्रोतों के संबंध देखें',
+    toolDashboardDesc: 'सहेजी गई रिपोर्ट और आँकड़े',
+    toolHistoryDesc: 'हाल की जाँचें देखें',
+    evidenceStrengthLabel: 'प्रमाण की मज़बूती',
+    evidenceBasisNote: 'प्राप्त स्रोतों की गुणवत्ता पर आधारित।',
+    extractedTranscript: 'निकाला गया ट्रांसक्रिप्ट',
+    whyResultGenerated: 'यह परिणाम क्यों आया',
+    confirmedPoints: 'पुष्ट बिंदु',
+    disputedPoints: 'विवादित बिंदु',
+    sourcesAndEvidence: 'स्रोत और साक्ष्य',
+    noMatchingSources: 'इस दावे के लिए कोई स्वतंत्र सार्वजनिक स्रोत नहीं मिला, इसलिए इसे अप्रमाणित चिह्नित किया गया है।',
+    openSource: 'खोलें',
+    verifyAnotherArticle: 'दूसरा समाचार जाँचें',
+    fullReportPdf: 'पूरी रिपोर्ट और PDF',
+    translateResult: 'अनुवाद करें',
+    translating: 'अनुवाद जारी…',
     tabTextUrl: 'टेक्स्ट / URL',
     tabImage: 'इमेज',
     tabVideo: 'वीडियो',
     tabAudio: 'ऑडियो',
     tabTelugu: 'तेलुगु',
-    textPlaceholder: 'जाँच के लिए समाचार लेख, संदेश या तथ्यात्मक दावा यहाँ पेस्ट करें…',
-    urlPlaceholder: 'वैकल्पिक: लेख का URL पेस्ट करें (https://...)',
-    teluguPlaceholder: 'तेलुगु या तेलुगु-अंग्रेज़ी मिश्रित दावा यहाँ लिखें…',
+    errEmptyInput: 'कृपया जाँचने के लिए समाचार URL या टेक्स्ट दर्ज करें।',
+    errInvalidUrl: 'कृपया http:// या https:// से शुरू होने वाला सही लिंक दर्ज करें।',
+    errVideoFormat: 'असमर्थित फ़ॉर्मेट। कृपया MP4, WEBM या MOV वीडियो अपलोड करें।',
+    errVideoSize: 'वीडियो 20 MB की सीमा से अधिक है। कृपया छोटा क्लिप चुनें।',
     verdicts: {
       VERIFIED_TRUE: 'सत्य प्रमाणित',
       FALSE: 'असत्य',
       MISLEADING: 'भ्रामक',
+      UNVERIFIED: 'अप्रमाणित',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'संभवतः सत्य · प्रमाणित',
+      FALSE: 'संभवतः असत्य · खंडित',
+      MISLEADING: 'भ्रामक संदर्भ',
       UNVERIFIED: 'अप्रमाणित',
     },
     strengths: {
@@ -167,8 +477,551 @@ export const UI_COPY: Record<
       INSUFFICIENT: 'अपर्याप्त प्रमाण',
     },
     trustHeadline: 'सिर्फ़ विश्वास न करें। प्रमाणित करें।',
-    trustSub:
-      'हर निष्कर्ष उपलब्ध साक्ष्यों, सत्यापित स्रोतों, प्रकाशन तिथियों और स्पष्ट व्याख्या पर आधारित होता है।',
+    trustSub: 'हर निष्कर्ष उपलब्ध साक्ष्यों, सत्यापित स्रोतों, प्रकाशन तिथियों और स्पष्ट व्याख्या पर आधारित होता है।',
+    footerVerification: 'सत्यापन',
+    footerIntelligence: 'विश्लेषण',
+    footerPlatform: 'प्लेटफ़ॉर्म',
     footerNote: 'साक्ष्य-आधारित समाचार सत्यापन और भ्रामक सूचना विश्लेषण मंच।',
+    footerDisclaimer: 'साक्ष्य-आधारित आकलन सार्वजनिक रूप से उपलब्ध सत्यापन योग्य स्रोतों पर निर्भर करते हैं।',
+  },
+  ta: {
+    ...EN_COPY,
+    navHome: 'முகப்பு',
+    navAbout: 'எங்களைப் பற்றி',
+    navHowItWorks: 'எப்படி செயல்படுகிறது',
+    navResources: 'ஆதாரங்கள்',
+    navNewsDna: 'செய்தி DNA',
+    navEvidenceMap: 'ஆதார வரைபடம்',
+    navHistory: 'வரலாறு',
+    navLogin: 'உள்நுழைய',
+    navSignUp: 'பதிவு செய்',
+    navDashboard: 'டாஷ்போர்டு',
+    navProfile: 'சுயவிவரம்',
+    navSettings: 'அமைப்புகள்',
+    navSignOut: 'வெளியேறு',
+    navLanguage: 'மொழி',
+    navImageCheck: 'படம் சரிபார்ப்பு',
+    navAudioCheck: 'ஆடியோ சரிபார்ப்பு',
+    navTeluguCheck: 'தெலுங்கு சரிபார்ப்பு',
+    homeHeadingPrefix: 'சிந்தியுங்கள். சரிபாருங்கள்.',
+    homeHeadingAccent: 'உறுதியாக இருங்கள்.',
+    homeSubtitle: 'பொது ஆதாரங்களுடன் செய்திகளை சரிபார்க்க இணைப்பு, தலைப்பு அல்லது வீடியோவைப் பதிவேற்றவும்.',
+    verifyNewsTitle: 'செய்தியை சரிபார்க்கவும்',
+    noLoginRequired: 'உள்நுழைவு தேவையில்லை',
+    urlLabel: 'செய்தி கட்டுரை URL',
+    textLabel: 'அல்லது செய்தி உரையை ஒட்டவும்',
+    textPlaceholder: 'சரிபார்க்க வேண்டிய தலைப்பு, செய்தி அல்லது தகவலை இங்கே ஒட்டவும்…',
+    verifyNewsBtn: 'செய்தியை சரிபார்',
+    verifyingNewsBtn: 'சரிபார்க்கிறது…',
+    verifyNow: 'இப்போது சரிபார்',
+    clear: 'அழி',
+    clearFields: 'புலங்களை அழி',
+    trySample: 'மாதிரி முயற்சி',
+    videoTitle: 'வீடியோ சரிபார்ப்பு',
+    videoDesc: 'வீடியோவில் உள்ள தகவல்களை சரிபார்க்க சிறிய கிளிப்பை (MP4, WEBM, MOV — 20 MB வரை) பதிவேற்றவும்.',
+    uploadVideo: 'வீடியோ பதிவேற்று',
+    tapToChoose: 'வீடியோவைத் தேர்ந்தெடுக்க தட்டவும்',
+    videoNotePlaceholder: 'விருப்பத்திற்குரிய தலைப்பு அல்லது தகவல்…',
+    chooseVideo: 'வீடியோ தேர்ந்தெடு',
+    analyzeVideo: 'வீடியோவை பகுப்பாய்வு செய்',
+    analyzingVideo: 'பகுப்பாய்வு செய்கிறது…',
+    removeVideo: 'வீடியோவை நீக்கு',
+    loadingVideo: 'வீடியோ மற்றும் ஆதாரங்களைச் சரிபார்க்கிறது…',
+    loadingNews: 'கூற்றுகளைப் பிரித்து ஆதாரங்களைத் தேடுகிறது…',
+    loadingHint: 'இதற்கு சில வினாடிகள் ஆகும். முடிவுகள் இங்கே தோன்றும்.',
+    recentVerifications: 'சமீபத்திய சரிபார்ப்புகள்',
+    viewAll: 'அனைத்தையும் பார்',
+    moreTools: 'மேலும் சரிபார்ப்பு கருவிகள்',
+    howVerificationWorks: 'சரிபார்ப்பு எப்படி செயல்படுகிறது',
+    evidenceStrengthLabel: 'ஆதார வலிமை',
+    evidenceBasisNote: 'பெறப்பட்ட ஆதாரங்களின் தரத்தை அடிப்படையாகக் கொண்டது.',
+    extractedTranscript: 'பிரித்தெடுக்கப்பட்ட உரை',
+    whyResultGenerated: 'இந்த முடிவு ஏன் வந்தது',
+    confirmedPoints: 'உறுதிப்படுத்தப்பட்டவை',
+    disputedPoints: 'சர்ச்சைக்குரியவை',
+    sourcesAndEvidence: 'ஆதாரங்கள் & சான்றுகள்',
+    openSource: 'திற',
+    verifyAnotherArticle: 'மற்றொரு செய்தியை சரிபார்',
+    fullReportPdf: 'முழு அறிக்கை & PDF',
+    translateResult: 'மொழிபெயர்',
+    translating: 'மொழிபெயர்க்கிறது…',
+    tabTextUrl: 'உரை / URL',
+    tabImage: 'படம்',
+    tabVideo: 'வீடியோ',
+    tabAudio: 'ஆடியோ',
+    verdicts: {
+      VERIFIED_TRUE: 'உண்மை என உறுதிப்படுத்தப்பட்டது',
+      FALSE: 'பொய்',
+      MISLEADING: 'தவறாக வழிநடத்தும்',
+      UNVERIFIED: 'உறுதிப்படுத்தப்படவில்லை',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'உண்மையாக இருக்கலாம் · உறுதிப்படுத்தப்பட்டது',
+      FALSE: 'பொய்யாக இருக்கலாம் · மறுக்கப்பட்டது',
+      MISLEADING: 'தவறான சூழல்',
+      UNVERIFIED: 'உறுதிப்படுத்தப்படவில்லை',
+    },
+    strengths: {
+      STRONG: 'வலுவான ஆதாரம்',
+      MODERATE: 'மிதமான ஆதாரம்',
+      LIMITED: 'குறைந்த ஆதாரம்',
+      INSUFFICIENT: 'போதுமான ஆதாரம் இல்லை',
+    },
+  },
+  kn: {
+    ...EN_COPY,
+    navHome: 'ಮುಖಪುಟ',
+    navAbout: 'ನಮ್ಮ ಬಗ್ಗೆ',
+    navHowItWorks: 'ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ',
+    navResources: 'ಸಂಪನ್ಮೂಲಗಳು',
+    navNewsDna: 'ನ್ಯೂಸ್ DNA',
+    navEvidenceMap: 'ಸಾಕ್ಷ್ಯ ನಕ್ಷೆ',
+    navHistory: 'ಇತಿಹಾಸ',
+    navLogin: 'ಲಾಗಿನ್',
+    navSignUp: 'ಸೈನ್ ಅಪ್',
+    navDashboard: 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
+    navProfile: 'ಪ್ರೊಫೈಲ್',
+    navSettings: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
+    navSignOut: 'ಸೈನ್ ಔಟ್',
+    navLanguage: 'ಭಾಷೆ',
+    homeHeadingPrefix: 'ಆಲೋಚಿಸಿ. ಪರಿಶೀಲಿಸಿ.',
+    homeHeadingAccent: 'ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.',
+    homeSubtitle: 'ಸಾರ್ವಜನಿಕ ಮೂಲಗಳೊಂದಿಗೆ ಸುದ್ದಿಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ಲಿಂಕ್, ಶೀರ್ಷಿಕೆ ಅಥವಾ ವೀಡಿಯೊ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.',
+    verifyNewsTitle: 'ಸುದ್ದಿ ಪರಿಶೀಲಿಸಿ',
+    noLoginRequired: 'ಲಾಗಿನ್ ಅಗತ್ಯವಿಲ್ಲ',
+    urlLabel: 'ಸುದ್ದಿ ಲೇಖನದ URL',
+    textLabel: 'ಅಥವಾ ಸುದ್ದಿ ಪಠ್ಯವನ್ನು ಅಂಟಿಸಿ',
+    textPlaceholder: 'ಪರಿಶೀಲಿಸಲು ಶೀರ್ಷಿಕೆ, ಸಂದೇಶ ಅಥವಾ ಸುದ್ದಿಯನ್ನು ಇಲ್ಲಿ ಅಂಟಿಸಿ…',
+    verifyNewsBtn: 'ಸುದ್ದಿ ಪರಿಶೀಲಿಸಿ',
+    verifyingNewsBtn: 'ಪರಿಶೀಲಿಸುತ್ತಿದೆ…',
+    verifyNow: 'ಈಗ ಪರಿಶೀಲಿಸಿ',
+    clear: 'ತೆರವುಗೊಳಿಸಿ',
+    trySample: 'ಮಾದರಿ ಪ್ರಯತ್ನಿಸಿ',
+    videoTitle: 'ವೀಡಿಯೊ ಪರಿಶೀಲನೆ',
+    uploadVideo: 'ವೀಡಿಯೊ ಅಪ್‌ಲೋಡ್',
+    chooseVideo: 'ವೀಡಿಯೊ ಆಯ್ಕೆಮಾಡಿ',
+    analyzeVideo: 'ವೀಡಿಯೊ ವಿಶ್ಲೇಷಿಸಿ',
+    analyzingVideo: 'ವಿಶ್ಲೇಷಿಸುತ್ತಿದೆ…',
+    recentVerifications: 'ಇತ್ತೀಚಿನ ಪರಿಶೀಲನೆಗಳು',
+    viewAll: 'ಎಲ್ಲಾ ನೋಡಿ',
+    moreTools: 'ಇನ್ನಷ್ಟು ಪರಿಶೀಲನಾ ಸಾಧನಗಳು',
+    evidenceStrengthLabel: 'ಸಾಕ್ಷ್ಯದ ಬಲ',
+    whyResultGenerated: 'ಈ ಫಲಿತಾಂಶ ಏಕೆ ಬಂತು',
+    sourcesAndEvidence: 'ಮೂಲಗಳು ಮತ್ತು ಸಾಕ್ಷ್ಯಗಳು',
+    openSource: 'ತೆರೆಯಿರಿ',
+    verifyAnotherArticle: 'ಮತ್ತೊಂದು ಸುದ್ದಿ ಪರಿಶೀಲಿಸಿ',
+    fullReportPdf: 'ಪೂರ್ಣ ವರದಿ & PDF',
+    translateResult: 'ಅನುವಾದಿಸಿ',
+    translating: 'ಅನುವಾದಿಸುತ್ತಿದೆ…',
+    verdicts: {
+      VERIFIED_TRUE: 'ಸತ್ಯ ಎಂದು ದೃಢಪಟ್ಟಿದೆ',
+      FALSE: 'ಸುಳ್ಳು',
+      MISLEADING: 'ತಪ್ಪುದಾರಿಗೆಳೆಯುವ',
+      UNVERIFIED: 'ಪರಿಶೀಲಿಸಲಾಗಿಲ್ಲ',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'ಸತ್ಯವಾಗಿರಬಹುದು · ದೃಢಪಟ್ಟಿದೆ',
+      FALSE: 'ಸುಳ್ಳಾಗಿರಬಹುದು · ನಿರಾಕರಿಸಲಾಗಿದೆ',
+      MISLEADING: 'ತಪ್ಪಾದ ಸಂದರ್ಭ',
+      UNVERIFIED: 'ಪರಿಶೀಲಿಸಲಾಗಿಲ್ಲ',
+    },
+    strengths: {
+      STRONG: 'ಬಲವಾದ ಸಾಕ್ಷ್ಯ',
+      MODERATE: 'ಮಧ್ಯಮ ಸಾಕ್ಷ್ಯ',
+      LIMITED: 'ಸೀಮಿತ ಸಾಕ್ಷ್ಯ',
+      INSUFFICIENT: 'ಸಾಕಷ್ಟು ಸಾಕ್ಷ್ಯವಿಲ್ಲ',
+    },
+  },
+  ml: {
+    ...EN_COPY,
+    navHome: 'ഹോം',
+    navAbout: 'ഞങ്ങളെക്കുറിച്ച്',
+    navHowItWorks: 'എങ്ങനെ പ്രവർത്തിക്കുന്നു',
+    navResources: 'വിഭവങ്ങൾ',
+    navNewsDna: 'ന്യൂസ് DNA',
+    navEvidenceMap: 'തെളിവ് ഭൂപടം',
+    navHistory: 'ചരിത്രം',
+    navLogin: 'ലോഗിൻ',
+    navSignUp: 'സൈൻ അപ്പ്',
+    navDashboard: 'ഡാഷ്‌ബോർഡ്',
+    navProfile: 'പ്രൊഫൈൽ',
+    navSettings: 'ക്രമീകരണങ്ങൾ',
+    navSignOut: 'സൈൻ ഔട്ട്',
+    navLanguage: 'ഭാഷ',
+    homeHeadingPrefix: 'ചിന്തിക്കൂ. പരിശോധിക്കൂ.',
+    homeHeadingAccent: 'ഉറപ്പാക്കൂ.',
+    homeSubtitle: 'പൊതു സ്രോതസ്സുകളുമായി വാർത്തകൾ പരിശോധിക്കാൻ ലിങ്ക്, തലക്കെട്ട് അല്ലെങ്കിൽ വീഡിയോ അപ്‌ലോഡ് ചെയ്യുക.',
+    verifyNewsTitle: 'വാർത്ത പരിശോധിക്കുക',
+    noLoginRequired: 'ലോഗിൻ ആവശ്യമില്ല',
+    urlLabel: 'വാർത്താ ലേഖനത്തിന്റെ URL',
+    textLabel: 'അല്ലെങ്കിൽ വാർത്താ ടെക്സ്റ്റ് ഒട്ടിക്കുക',
+    textPlaceholder: 'പരിശോധിക്കേണ്ട തലക്കെട്ട് അല്ലെങ്കിൽ സന്ദേശം ഇവിടെ ഒട്ടിക്കുക…',
+    verifyNewsBtn: 'വാർത്ത പരിശോധിക്കുക',
+    verifyingNewsBtn: 'പരിശോധിക്കുന്നു…',
+    verifyNow: 'ഇപ്പോൾ പരിശോധിക്കുക',
+    clear: 'മായ്ക്കുക',
+    trySample: 'മാതൃക പരീക്ഷിക്കുക',
+    videoTitle: 'വീഡിയോ പരിശോധന',
+    uploadVideo: 'വീഡിയോ അപ്‌ലോഡ്',
+    chooseVideo: 'വീഡിയോ തിരഞ്ഞെടുക്കുക',
+    analyzeVideo: 'വീഡിയോ വിശകലനം ചെയ്യുക',
+    analyzingVideo: 'വിശകലനം ചെയ്യുന്നു…',
+    recentVerifications: 'സമീപകാല പരിശോധനകൾ',
+    viewAll: 'എല്ലാം കാണുക',
+    moreTools: 'കൂടുതൽ പരിശോധനാ ഉപകരണങ്ങൾ',
+    evidenceStrengthLabel: 'തെളിവിന്റെ ശക്തി',
+    whyResultGenerated: 'ഈ ഫലം എങ്ങനെ ലഭിച്ചു',
+    sourcesAndEvidence: 'സ്രോതസ്സുകളും തെളിവുകളും',
+    openSource: 'തുറക്കുക',
+    verifyAnotherArticle: 'മറ്റൊരു വാർത്ത പരിശോധിക്കുക',
+    fullReportPdf: 'പൂർണ്ണ റിപ്പോർട്ട് & PDF',
+    translateResult: 'വിവർത്തനം ചെയ്യുക',
+    translating: 'വിവർത്തനം ചെയ്യുന്നു…',
+    verdicts: {
+      VERIFIED_TRUE: 'സത്യമാണെന്ന് സ്ഥിരീകരിച്ചു',
+      FALSE: 'തെറ്റ്',
+      MISLEADING: 'തെറ്റിദ്ധരിപ്പിക്കുന്നത്',
+      UNVERIFIED: 'സ്ഥിരീകരിച്ചിട്ടില്ല',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'സത്യമാകാൻ സാധ്യത · സ്ഥിരീകരിച്ചു',
+      FALSE: 'തെറ്റാകാൻ സാധ്യത · നിഷേധിച്ചു',
+      MISLEADING: 'തെറ്റിദ്ധരിപ്പിക്കുന്ന സന്ദർഭം',
+      UNVERIFIED: 'സ്ഥിരീകരിച്ചിട്ടില്ല',
+    },
+    strengths: {
+      STRONG: 'ശക്തമായ തെളിവ്',
+      MODERATE: 'മിതമായ തെളിവ്',
+      LIMITED: 'പരിമിതമായ തെളിവ്',
+      INSUFFICIENT: 'ആവശ്യത്തിന് തെളിവില്ല',
+    },
+  },
+  bn: {
+    ...EN_COPY,
+    navHome: 'হোম',
+    navAbout: 'আমাদের সম্পর্কে',
+    navHowItWorks: 'কীভাবে কাজ করে',
+    navResources: 'উপাদানসমূহ',
+    navNewsDna: 'নিউজ DNA',
+    navEvidenceMap: 'প্রমাণ মানচিত্র',
+    navHistory: 'ইতিহাস',
+    navLogin: 'লগইন',
+    navSignUp: 'সাইন আপ',
+    navDashboard: 'ড্যাশবোর্ড',
+    navProfile: 'প্রোফাইল',
+    navSettings: 'সেটিংস',
+    navSignOut: 'সাইন আউট',
+    navLanguage: 'ভাষা',
+    homeHeadingPrefix: 'ভাবুন। যাচাই করুন।',
+    homeHeadingAccent: 'নিশ্চিত হোন।',
+    homeSubtitle: 'প্রকৃত সরকারি ও সংবাদ সূত্রের মাধ্যমে দাবি যাচাই করতে লিংক, শিরোনাম বা ভিডিও আপলোড করুন।',
+    verifyNewsTitle: 'সংবাদ যাচাই করুন',
+    noLoginRequired: 'লগইন প্রয়োজন নেই',
+    urlLabel: 'সংবাদ নিবন্ধের URL',
+    textLabel: 'অথবা সংবাদ টেক্সট পেস্ট করুন',
+    textPlaceholder: 'যাচাই করার জন্য শিরোনাম, বার্তা বা তথ্য এখানে পেস্ট করুন…',
+    verifyNewsBtn: 'সংবাদ যাচাই করুন',
+    verifyingNewsBtn: 'যাচাই হচ্ছে…',
+    verifyNow: 'এখনই যাচাই করুন',
+    clear: 'মুছুন',
+    trySample: 'নমুনা দেখুন',
+    videoTitle: 'ভিডিও যাচাই',
+    uploadVideo: 'ভিডিও আপলোড',
+    chooseVideo: 'ভিডিও নির্বাচন করুন',
+    analyzeVideo: 'ভিডিও বিশ্লেষণ করুন',
+    analyzingVideo: 'বিশ্লেষণ চলছে…',
+    recentVerifications: 'সাম্প্রতিক যাচাই',
+    viewAll: 'সব দেখুন',
+    moreTools: 'আরও যাচাই টুল',
+    evidenceStrengthLabel: 'প্রমাণের শক্তি',
+    whyResultGenerated: 'কেন এই ফলাফল এসেছে',
+    sourcesAndEvidence: 'সূত্র ও প্রমাণ',
+    openSource: 'খুলুন',
+    verifyAnotherArticle: 'অন্য একটি সংবাদ যাচাই করুন',
+    fullReportPdf: 'পূর্ণ রিপোর্ট ও PDF',
+    translateResult: 'অনুবাদ করুন',
+    translating: 'অনুবাদ হচ্ছে…',
+    verdicts: {
+      VERIFIED_TRUE: 'সত্য প্রমাণিত',
+      FALSE: 'মিথ্যা',
+      MISLEADING: 'বিভ্রান্তিকর',
+      UNVERIFIED: 'অপ্রমাণিত',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'সম্ভবত সত্য · প্রমাণিত',
+      FALSE: 'সম্ভবত মিথ্যা · খণ্ডিত',
+      MISLEADING: 'বিভ্রান্তিকর প্রেক্ষাপট',
+      UNVERIFIED: 'অপ্রমাণিত',
+    },
+    strengths: {
+      STRONG: 'শক্তিশালী প্রমাণ',
+      MODERATE: 'মাঝারি প্রমাণ',
+      LIMITED: 'সীমিত প্রমাণ',
+      INSUFFICIENT: 'অপর্যাপ্ত প্রমাণ',
+    },
+  },
+  mr: {
+    ...EN_COPY,
+    navHome: 'होम',
+    navAbout: 'आमच्याबद्दल',
+    navHowItWorks: 'हे कसे काम करते',
+    navResources: 'साधने',
+    navNewsDna: 'न्यूज DNA',
+    navEvidenceMap: 'पुरावा नकाशा',
+    navHistory: 'इतिहास',
+    navLogin: 'लॉगिन',
+    navSignUp: 'साइन अप',
+    navDashboard: 'डॅशबोर्ड',
+    navProfile: 'प्रोफाइल',
+    navSettings: 'सेटिंग्ज',
+    navSignOut: 'साइन आउट',
+    navLanguage: 'भाषा',
+    homeHeadingPrefix: 'विचार करा. तपासा.',
+    homeHeadingAccent: 'खात्री करा.',
+    homeSubtitle: 'विश्वसनीय सार्वजनिक स्रोतांवरून दावे तपासण्यासाठी बातमीची लिंक, मथळा किंवा व्हिडिओ अपलोड करा.',
+    verifyNewsTitle: 'बातमी तपासा',
+    noLoginRequired: 'लॉगिन आवश्यक नाही',
+    urlLabel: 'बातमीची URL लिंक',
+    textLabel: 'किंवा बातमीचा मजकूर पेस्ट करा',
+    textPlaceholder: 'तपासण्यासाठी मथळा, संदेश किंवा माहिती येथे पेस्ट करा…',
+    verifyNewsBtn: 'बातमी तपासा',
+    verifyingNewsBtn: 'तपासत आहे…',
+    verifyNow: 'आत्ता तपासा',
+    clear: 'साफ करा',
+    trySample: 'नमुना वापरून पहा',
+    videoTitle: 'व्हिडिओ पडताळणी',
+    uploadVideo: 'व्हिडिओ अपलोड करा',
+    chooseVideo: 'व्हिडिओ निवडा',
+    analyzeVideo: 'व्हिडिओ विश्लेषण करा',
+    analyzingVideo: 'विश्लेषण सुरू आहे…',
+    recentVerifications: 'अलीकडील तपासण्या',
+    viewAll: 'सर्व पहा',
+    moreTools: 'अधिक पडताळणी साधने',
+    evidenceStrengthLabel: 'पुराव्याची ताकद',
+    whyResultGenerated: 'हा निकाल का आला',
+    sourcesAndEvidence: 'स्रोत आणि पुरावे',
+    openSource: 'उघडा',
+    verifyAnotherArticle: 'दुसरी बातमी तपासा',
+    fullReportPdf: 'संपूर्ण अहवाल & PDF',
+    translateResult: 'भाषांतर करा',
+    translating: 'भाषांतर होत आहे…',
+    verdicts: {
+      VERIFIED_TRUE: 'सत्य प्रमाणित',
+      FALSE: 'असत्य',
+      MISLEADING: 'दिशाभूल करणारे',
+      UNVERIFIED: 'अप्रमाणित',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'शक्यतो सत्य · प्रमाणित',
+      FALSE: 'शक्यतो असत्य · खंडित',
+      MISLEADING: 'दिशाभूल करणारा संदर्भ',
+      UNVERIFIED: 'अप्रमाणित',
+    },
+    strengths: {
+      STRONG: 'मजबूत पुरावा',
+      MODERATE: 'मध्यम पुरावा',
+      LIMITED: 'मर्यादित पुरावा',
+      INSUFFICIENT: 'अपुरा पुरावा',
+    },
+  },
+  es: {
+    ...EN_COPY,
+    navHome: 'Inicio',
+    navAbout: 'Acerca de',
+    navHowItWorks: 'Cómo funciona',
+    navResources: 'Recursos',
+    navNewsDna: 'ADN de Noticias',
+    navEvidenceMap: 'Mapa de Evidencia',
+    navHistory: 'Historial',
+    navLogin: 'Iniciar sesión',
+    navSignUp: 'Registrarse',
+    navDashboard: 'Panel',
+    navProfile: 'Perfil',
+    navSettings: 'Configuración',
+    navSignOut: 'Cerrar sesión',
+    navLanguage: 'Idioma',
+    navImageCheck: 'Verificar Imagen',
+    navAudioCheck: 'Verificar Audio',
+    navTeluguCheck: 'Verificar Telugu',
+    homeHeadingPrefix: 'Piensa. Verifica.',
+    homeHeadingAccent: 'Asegúrate.',
+    homeSubtitle: 'Pega un enlace de noticia, escribe un titular o sube un video para verificar afirmaciones con fuentes públicas reales.',
+    verifyNewsTitle: 'Verificar Noticias',
+    noLoginRequired: 'No requiere cuenta',
+    urlLabel: 'URL del artículo de noticias',
+    textLabel: 'O pega el texto / afirmación',
+    textPlaceholder: 'Pega un titular, mensaje reenviado o afirmación para comprobar…',
+    verifyNewsBtn: 'Verificar Noticia',
+    verifyingNewsBtn: 'Verificando…',
+    verifyNow: 'Verificar Ahora',
+    clear: 'Limpiar',
+    clearFields: 'Limpiar campos',
+    trySample: 'Probar ejemplo',
+    videoTitle: 'Verificación de Video',
+    videoDesc: 'Sube un clip corto (MP4, WEBM o MOV hasta 20 MB) para analizar y contrastar sus afirmaciones con fuentes públicas.',
+    uploadVideo: 'Subir Video',
+    tapToChoose: 'Toca para elegir un clip',
+    videoNotePlaceholder: 'Opcional: subtítulo o afirmación en el video…',
+    chooseVideo: 'Elegir Video',
+    analyzeVideo: 'Analizar Video',
+    analyzingVideo: 'Analizando Video…',
+    removeVideo: 'Quitar video',
+    loadingVideo: 'Analizando el video y buscando fuentes…',
+    loadingNews: 'Extrayendo afirmaciones y buscando evidencia pública…',
+    loadingHint: 'Esto suele tardar unos segundos. El resultado aparecerá aquí.',
+    recentVerifications: 'Verificaciones Recientes',
+    viewAll: 'Ver todo',
+    moreTools: 'Más Herramientas de Verificación',
+    howVerificationWorks: 'Cómo funciona la verificación',
+    toolImageDesc: 'Verifica fotos y capturas',
+    toolAudioDesc: 'Transcribe y verifica audios',
+    toolTeluguDesc: 'Noticias en telugu y mixtas',
+    toolDnaDesc: 'Compara versiones en el tiempo',
+    toolNetworkDesc: 'Explora relaciones entre fuentes',
+    toolDashboardDesc: 'Informes guardados y métricas',
+    toolHistoryDesc: 'Ver comprobaciones recientes',
+    evidenceStrengthLabel: 'Fuerza de la evidencia',
+    evidenceBasisNote: 'Basado en la calidad de las fuentes encontradas.',
+    extractedTranscript: 'Transcripción extraída',
+    whyResultGenerated: 'Por qué se generó este resultado',
+    confirmedPoints: 'Puntos confirmados',
+    disputedPoints: 'Puntos discutidos',
+    sourcesAndEvidence: 'Fuentes y Evidencia',
+    noMatchingSources: 'No se encontraron fuentes públicas independientes que coincidan con esta consulta.',
+    openSource: 'Abrir',
+    verifyAnotherArticle: 'Verificar Otra Noticia',
+    fullReportPdf: 'Informe Completo y PDF',
+    translateResult: 'Traducir',
+    translating: 'Traduciendo…',
+    tabTextUrl: 'Texto / URL',
+    tabImage: 'Imagen',
+    tabVideo: 'Video',
+    tabAudio: 'Audio',
+    errEmptyInput: 'Pega una URL o escribe el texto que deseas verificar.',
+    errInvalidUrl: 'Ingresa un enlace válido que empiece con http:// o https://',
+    errVideoFormat: 'Formato no compatible. Sube un video MP4, WEBM o MOV.',
+    errVideoSize: 'El video supera el límite de 20 MB.',
+    verdicts: {
+      VERIFIED_TRUE: 'Verificado Verdadero',
+      FALSE: 'Falso',
+      MISLEADING: 'Engañoso',
+      UNVERIFIED: 'Sin verificar',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'Probablemente Verdadero · Verificado',
+      FALSE: 'Probablemente Falso · Contradicho',
+      MISLEADING: 'Contexto Engañoso',
+      UNVERIFIED: 'Sin verificar',
+    },
+    strengths: {
+      STRONG: 'Evidencia Fuerte',
+      MODERATE: 'Evidencia Moderada',
+      LIMITED: 'Evidencia Limitada',
+      INSUFFICIENT: 'Evidencia Insuficiente',
+    },
+    footerVerification: 'Verificación',
+    footerIntelligence: 'Inteligencia',
+    footerPlatform: 'Plataforma',
+    footerNote: 'Verificación independiente de noticias basada en evidencia.',
+  },
+  fr: {
+    ...EN_COPY,
+    navHome: 'Accueil',
+    navAbout: 'À propos',
+    navHowItWorks: 'Comment ça marche',
+    navResources: 'Ressources',
+    navNewsDna: 'ADN Info',
+    navEvidenceMap: 'Carte des preuves',
+    navHistory: 'Historique',
+    navLogin: 'Connexion',
+    navSignUp: "S'inscrire",
+    navDashboard: 'Tableau de bord',
+    navProfile: 'Profil',
+    navSettings: 'Paramètres',
+    navSignOut: 'Déconnexion',
+    navLanguage: 'Langue',
+    navImageCheck: 'Vérifier Image',
+    navAudioCheck: 'Vérifier Audio',
+    navTeluguCheck: 'Vérifier Telugu',
+    homeHeadingPrefix: 'Réfléchissez. Vérifiez.',
+    homeHeadingAccent: 'Soyez sûr.',
+    homeSubtitle: 'Collez un lien, saisissez un titre ou importez une vidéo pour vérifier les faits avec des sources publiques réelles.',
+    verifyNewsTitle: 'Vérifier une actualité',
+    noLoginRequired: 'Sans connexion',
+    urlLabel: "URL de l'article",
+    textLabel: 'Ou collez le texte / affirmation',
+    textPlaceholder: 'Collez un titre, message transféré ou fait à vérifier…',
+    verifyNewsBtn: 'Vérifier',
+    verifyingNewsBtn: 'Vérification…',
+    verifyNow: 'Vérifier maintenant',
+    clear: 'Effacer',
+    clearFields: 'Effacer les champs',
+    trySample: 'Essayer un exemple',
+    videoTitle: 'Vérification Vidéo',
+    videoDesc: 'Importez un court extrait (MP4, WEBM ou MOV jusqu’à 20 Mo) pour analyser et recouper les propos avec des sources publiques.',
+    uploadVideo: 'Importer une vidéo',
+    tapToChoose: 'Appuyez pour choisir un extrait',
+    videoNotePlaceholder: 'Optionnel : légende ou affirmation dans la vidéo…',
+    chooseVideo: 'Choisir une vidéo',
+    analyzeVideo: 'Analyser la vidéo',
+    analyzingVideo: 'Analyse en cours…',
+    removeVideo: 'Supprimer la vidéo',
+    loadingVideo: 'Inspection de la vidéo et recherche des sources…',
+    loadingNews: 'Extraction des affirmations et recherche de preuves…',
+    loadingHint: 'Cela prend généralement quelques secondes. Les résultats s’afficheront ici.',
+    recentVerifications: 'Vérifications récentes',
+    viewAll: 'Tout voir',
+    moreTools: 'Autres outils de vérification',
+    howVerificationWorks: 'Comment fonctionne la vérification',
+    toolImageDesc: 'Vérifier photos et captures',
+    toolAudioDesc: 'Transcrire et vérifier des audios',
+    toolTeluguDesc: 'Infos télougou et bilingues',
+    toolDnaDesc: 'Comparer les versions dans le temps',
+    toolNetworkDesc: 'Explorer les liens entre sources',
+    toolDashboardDesc: 'Rapports enregistrés et analyses',
+    toolHistoryDesc: 'Voir les vérifications récentes',
+    evidenceStrengthLabel: 'Solidité des preuves',
+    evidenceBasisNote: 'Basé sur la qualité des sources trouvées.',
+    extractedTranscript: 'Transcription extraite',
+    whyResultGenerated: 'Pourquoi ce résultat',
+    confirmedPoints: 'Points confirmés',
+    disputedPoints: 'Points contestés',
+    sourcesAndEvidence: 'Sources et preuves',
+    noMatchingSources: 'Aucune source publique indépendante correspondante n’a été trouvée pour cette demande.',
+    openSource: 'Ouvrir',
+    verifyAnotherArticle: 'Vérifier un autre article',
+    fullReportPdf: 'Rapport complet et PDF',
+    translateResult: 'Traduire',
+    translating: 'Traduction…',
+    tabTextUrl: 'Texte / URL',
+    tabImage: 'Image',
+    tabVideo: 'Vidéo',
+    tabAudio: 'Audio',
+    errEmptyInput: 'Collez une URL ou saisissez le texte à vérifier.',
+    errInvalidUrl: 'Veuillez saisir un lien valide commençant par http:// ou https://',
+    errVideoFormat: 'Format non pris en charge. Importez une vidéo MP4, WEBM ou MOV.',
+    errVideoSize: 'La vidéo dépasse la limite de 20 Mo.',
+    verdicts: {
+      VERIFIED_TRUE: 'Vérifié Vrai',
+      FALSE: 'Faux',
+      MISLEADING: 'Trompeur',
+      UNVERIFIED: 'Non vérifié',
+    },
+    friendlyVerdicts: {
+      VERIFIED_TRUE: 'Probablement Vrai · Vérifié',
+      FALSE: 'Probablement Faux · Contredit',
+      MISLEADING: 'Contexte Trompeur',
+      UNVERIFIED: 'Non vérifié',
+    },
+    strengths: {
+      STRONG: 'Preuve solide',
+      MODERATE: 'Preuve modérée',
+      LIMITED: 'Preuve limitée',
+      INSUFFICIENT: 'Preuve insuffisante',
+    },
+    footerVerification: 'Vérification',
+    footerIntelligence: 'Analyse',
+    footerPlatform: 'Plateforme',
+    footerNote: 'Vérification indépendante des faits fondée sur des preuves.',
   },
 };

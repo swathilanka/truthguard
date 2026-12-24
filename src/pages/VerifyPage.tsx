@@ -24,8 +24,8 @@ const MODE_META: Record<WorkbenchTab, { title: string; subtitle: string; note: s
   },
   audio: {
     title: 'Audio & Voice Note Verification',
-    subtitle: 'Upload voice notes or broadcast clips to transcribe spoken claims in English, Telugu, or Hindi and verify facts.',
-    note: 'Supported formats: MP3, WAV, M4A, OGG, WEBM up to 15 MB. You can preview the transcript before verifying.',
+    subtitle: 'Upload voice notes or broadcast clips to transcribe spoken claims across 10 languages and verify facts against public sources.',
+    note: 'Supported formats: MP3, WAV, M4A, AAC, OGG, FLAC, WEBM up to 20 MB. You can preview the transcript, cancel, or retry uploads anytime.',
   },
   telugu: {
     title: 'Telugu Verification Workspace',

@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, authFetch, logOut } from '../lib/firebase.ts';
 import type { LanguageCode, VerificationReport } from '../types/verification.ts';
-import { UI_COPY } from '../lib/i18n.ts';
+import { isLanguageCode, UI_COPY } from '../lib/i18n.ts';
 
 interface ToastMessage {
   id: number;
@@ -40,7 +40,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [language, setLanguageState] = useState<LanguageCode>(() => {
     try {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
-      if (saved === 'te' || saved === 'hi' || saved === 'en') return saved;
+      if (isLanguageCode(saved)) return saved;
     } catch {
       // Ignore storage restrictions
     }
@@ -105,7 +105,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (res.ok) {
             const data = await res.json();
             const pref = data?.profile?.preferredLanguage;
-            if (pref === 'en' || pref === 'te' || pref === 'hi') {
+            if (isLanguageCode(pref)) {
               setLanguageState(pref);
             }
           }
@@ -116,6 +116,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     return () => unsub();
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   const signOutUser = useCallback(async () => {
     await logOut();
